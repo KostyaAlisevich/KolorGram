@@ -14,6 +14,7 @@
 @media(max-width:700px){.modalbox{padding:20px;max-height:90dvh}.admin-grid{grid-template-columns:repeat(2,1fr)}}
 
 /* KolorGram profile wall */
+.upload-choice{display:flex;flex-direction:column;gap:7px;background:#30243d;border:1px solid #58436d;border-radius:10px;padding:10px;font-size:12px;color:#e8dff1}.upload-choice input{max-width:100%;font-size:11px}
 .modalbox:has(#wall-profile){width:min(760px,96vw);max-height:92dvh}
 .wall-cover{height:150px;border-radius:15px;background:linear-gradient(120deg,#55347d,#21172d);background-size:cover;background-position:center;margin-bottom:-38px}
 .wall-avatar{width:86px;height:86px;border-radius:24px;border:4px solid #1b1524;background:#68439d;object-fit:cover;display:grid;place-items:center;font-size:30px;font-weight:800;position:relative;margin-left:18px}
@@ -598,10 +599,23 @@ $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Соз�
 $("#modbody").addEventListener("click",e=>{
  if(e.target.id==="wall-save-profile"){
   (async()=>{
-   const avatar=safeHttpUrl($("#wall-avatar-url").value.trim()),cover=safeHttpUrl($("#wall-cover-url").value.trim()),status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
-   if($("#wall-avatar-url").value.trim()&&!avatar)return toast("Укажите корректную ссылку на аватар (http/https)");
-   if($("#wall-cover-url").value.trim()&&!cover)return toast("Укажите корректную ссылку на обложку (http/https)");
-   const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar||null,cover_url:cover||null,status,accent_color:accent}).eq("id",me.supabaseId);
+   const avatarFile=$("#wall-avatar-file").files[0],coverFile=$("#wall-cover-file").files[0],status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
+   const currentProfile=await supabaseClient.from("profiles").select("avatar_url,cover_url").eq("id",me.supabaseId).single();
+   if(currentProfile.error)return toast("Не удалось прочитать профиль: "+currentProfile.error.message);
+   async function uploadProfileImage(file,kind){
+    if(!file)return null;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Выбери JPG, PNG или WEBP.");
+    if(file.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
+    const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+    const path=me.supabaseId+"/"+kind+"-"+Date.now()+"."+ext;
+    const {error}=await supabaseClient.storage.from("profile-media").upload(path,file,{contentType:file.type,upsert:true});
+    if(error)throw error;
+    return supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
+   }
+   let avatar=currentProfile.data.avatar_url||null,cover=currentProfile.data.cover_url||null;
+   try{if(avatarFile)avatar=await uploadProfileImage(avatarFile,"avatar");if(coverFile)cover=await uploadProfileImage(coverFile,"cover");}
+   catch(uploadError){return toast("Не удалось загрузить изображение: "+uploadError.message)}
+   const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar,cover_url:cover,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
    me.displayName=displayName;me.bio=bio;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");
    toast("Оформление профиля сохранено");await openProfile(me.supabaseId);
@@ -779,7 +793,7 @@ async function openProfile(targetId=me?.supabaseId){
    (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
    '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
    (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button>':'')+
-   (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><div class="wall-grid"><input id="wall-avatar-url" placeholder="Ссылка на аватар" value="'+esc(p.avatar_url||"")+'"><input id="wall-cover-url" placeholder="Ссылка на обложку" value="'+esc(p.cover_url||"")+'"><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><button id="wall-save-profile">Сохранить оформление</button></details>'+
+   (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><div class="wall-grid"><label class="upload-choice">Аватарка<input id="wall-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="upload-choice">Обложка<input id="wall-cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><small style="color:#b7a8c7">Выбери изображения прямо из галереи телефона. До 5 МБ каждое.</small><button id="wall-save-profile">Сохранить оформление</button></details>'+
    '<div class="wall-editor"><b>Новая публикация</b><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button id="wall-post-submit">Опубликовать</button></div>':'')+
    '<h3 style="margin:18px 0 6px">Стена</h3><div id="wall-posts">'+postHtml+'</div></div>';
  }catch(err){$("#modbody").innerHTML='<div id="wall-profile"><p style="color:#ff9bad">Не удалось загрузить профиль или стену: '+esc(err.message)+'</p><p style="font-size:12px;color:#b8a9c8">Проверь, что выполнил SQL-файл SUPABASE_PROFILE_WALL.sql в Supabase SQL Editor.</p></div>'}
