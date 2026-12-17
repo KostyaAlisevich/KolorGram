@@ -401,7 +401,7 @@ async function loadRemoteChats(){
  const {data:members,error:meErr}=await supabaseClient.from("chat_members").select("chat_id,user_id,member_role,joined_at").eq("user_id",me.supabaseId);
  if(meErr)throw meErr;
  const ids=[...new Set((members||[]).map(x=>x.chat_id))];
- if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();return}
+ if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();if(active&&!db.chats.some(c=>String(c.id)===String(active.id))){active=null;$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat")}return}
  const [{data:chatRows,error:cErr},{data:msgRows,error:mErr},{data:allMembers,error:cmErr}]=await Promise.all([
   supabaseClient.from("chats").select("id,title,type,created_by,created_at,is_public,is_official").in("id",ids).order("created_at"),
   supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at"),
