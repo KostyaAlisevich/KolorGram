@@ -118,6 +118,21 @@ using (sender_id = auth.uid() and public.kg_is_chat_member(chat_id));
 alter table public.message_reads enable row level security;
 alter table public.message_reactions enable row level security;
 
+-- Remove only duplicate receipt/reaction rows before creating the conflict keys
+-- required by the browser upsert calls.
+delete from public.message_reads a
+using public.message_reads b
+where a.message_id = b.message_id
+  and a.user_id = b.user_id
+  and a.ctid < b.ctid;
+
+delete from public.message_reactions a
+using public.message_reactions b
+where a.message_id = b.message_id
+  and a.user_id = b.user_id
+  and a.emoji = b.emoji
+  and a.ctid < b.ctid;
+
 create unique index if not exists kg_message_reads_unique
 on public.message_reads(message_id, user_id);
 
