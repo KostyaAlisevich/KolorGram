@@ -193,6 +193,8 @@ function renderAdminPanel(){
     </div>
     <button id="admusers">👥 Пользователи и роли</button>
     <button id="admtickets">🎧 Обращения поддержки (${stats.tickets})</button>
+    <button id="admcoins">🪙 Управление коинами</button>
+    ${hasRole("creator")?'<button id="admshop">🛍 Управление магазином</button>':""}
     <button id="admmod">🛡 Модерация</button>
     <button id="admtools">⚙ Инструменты создателя</button>
     <button id="admaudit">📋 Журнал действий</button>
@@ -861,10 +863,15 @@ $("#modbody").addEventListener("click",async e=>{
    const target=$("#coin-target")?.value,amount=Number($("#coin-amount")?.value),reason=$("#coin-reason")?.value.trim()||"Начисление от администрации";
    if(!target||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return toast("Укажите количество от 1 до 1 000 000");
    e.target.disabled=true;
-   const {error}=await supabaseClient.rpc("kg_issue_coins",{p_target_user_id:target,p_amount:amount,p_reason:reason});
+   const {error}=await supabaseClient.rpc("kg_issue_coins",{p_user_id:target,p_amount:amount,p_reason:reason});
    if(error){toast("Не удалось начислить коины: "+error.message);e.target.disabled=false;return}
-   toast("Коины начислены");await openCoinShop();
+   toast("Коины начислены");await openCoinAdmin();
  }
+ if(e.target.id==="admcoins")openCoinAdmin();
+ if(e.target.id==="admshop")openShopManagement();
+ if(e.target.id==="shop-product-create")await saveShopProduct();
+ if(e.target.dataset.shopDelete)await deleteShopProduct(e.target.dataset.shopDelete);
+ if(e.target.dataset.shopBuy)await buyShopProduct(e.target.dataset.shopBuy);
  if(e.target.id==="support-close-ticket"){
    if(!isStaff())return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
@@ -1073,17 +1080,59 @@ async function askKolorAI(){
 }
 async function openCoinShop(){
  if(!me?.supabaseId)return toast("Войдите в аккаунт");
- const {data:bal,error}=await supabaseClient.from("kg_coin_balances").select("balance").eq("user_id",me.supabaseId).maybeSingle();
- if(error)return toast("Магазин не настроен. Выполните SUPABASE_COINS_AND_SUPPORT_CLOSE.sql: "+error.message);
- const {data:rows,error:histErr}=await supabaseClient.from("kg_coin_ledger").select("id,amount,reason,created_at").eq("user_id",me.supabaseId).order("created_at",{ascending:false}).limit(20);
- if(histErr)return toast("Не удалось загрузить историю: "+histErr.message);
- const history=(rows||[]).map(x=>'<div class="admin-row"><b>'+(x.amount>0?"+":"")+x.amount+' 🪙</b><p>'+esc(x.reason||"Операция")+'</p><small>'+new Date(x.created_at).toLocaleString()+'</small></div>').join("")||"<p>Операций пока нет.</p>";
- const users=db.users.filter(u=>u.supabaseId);
- const issue=hasRole("creator","deputy")?'<hr><h3>Выдать коины</h3><select id="coin-target">'+users.map(u=>'<option value="'+esc(u.supabaseId)+'">@'+esc(u.username)+' — '+esc(u.displayName||u.username)+'</option>').join("")+'</select><input id="coin-amount" type="number" min="1" max="1000000" step="1" placeholder="Количество коинов"><input id="coin-reason" maxlength="160" placeholder="Причина начисления"><button id="coin-issue">Начислить коины</button>':"";
- modal("Магазин KolorGram",'<div class="admin-row"><small>ВАШ БАЛАНС</small><h2>'+Number(bal?.balance||0).toLocaleString("ru-RU")+' 🪙</h2></div><p style="color:#b9abc8;font-size:12px">Коины начисляются создателем или заместителем создателя.</p><h3>История операций</h3>'+history+issue);
+ const [{data:bal,error:balError},{data:products,error:productError}] = await Promise.all([
+  supabaseClient.from("kg_coin_balances").select("balance").eq("user_id",me.supabaseId).maybeSingle(),
+  supabaseClient.from("kg_shop_products").select("id,name,description,price,image_url,stock,is_active").eq("is_active",true).order("created_at",{ascending:false})
+ ]);
+ if(balError)return toast("Не удалось загрузить баланс: "+balError.message);
+ if(productError)return toast("Магазин не настроен. Выполните SQL магазина: "+productError.message);
+ const historyResult=await supabaseClient.from("kg_coin_ledger").select("id,amount,reason,created_at").eq("user_id",me.supabaseId).order("created_at",{ascending:false}).limit(10);
+ if(historyResult.error)return toast("Не удалось загрузить историю: "+historyResult.error.message);
+ const history=(historyResult.data||[]).map(x=>'<div class="admin-row"><b>'+(x.amount>0?"+":"")+Number(x.amount).toLocaleString("ru-RU")+' 🪙</b><p>'+esc(x.reason||"Операция")+'</p><small>'+new Date(x.created_at).toLocaleString()+'</small></div>').join("")||'<p class="empty">Операций пока нет.</p>';
+ const cards=(products||[]).map(p=>'<article class="admin-row" style="padding:12px"><div style="display:flex;gap:12px;align-items:flex-start">'+(safeHttpUrl(p.image_url)?'<img src="'+esc(safeHttpUrl(p.image_url))+'" alt="" style="width:84px;height:84px;object-fit:cover;border-radius:12px">':'<div style="width:84px;height:84px;display:grid;place-items:center;border-radius:12px;background:#39294d;font-size:28px">🎁</div>')+'<div style="flex:1;min-width:0"><b>'+esc(p.name)+'</b><p style="color:#b9abc8;margin:5px 0">'+esc(p.description||"")+'</p><b>'+Number(p.price).toLocaleString("ru-RU")+' 🪙</b><small style="display:block;color:#a99bb8;margin-top:4px">'+(p.stock===null?"Без ограничений":"Остаток: "+p.stock)+'</small></div></div><button data-shop-buy="'+esc(p.id)+'" '+(p.stock!==null&&p.stock<=0?'disabled':'')+'>Купить</button></article>').join("")||'<p class="empty">Пока товаров нет. Загляните позже!</p>';
+ modal("Магазин KolorGram",'<div class="admin-row"><small>ВАШ БАЛАНС</small><h2>'+Number(bal?.balance||0).toLocaleString("ru-RU")+' 🪙</h2></div><h3>Каталог товаров</h3>'+cards+'<hr><h3>История операций</h3>'+history);
+}
+async function openCoinAdmin(){
+ if(!hasRole("creator","deputy"))return toast("Недостаточно прав");
+ const users=db.users.filter(u=>u.supabaseId&&!u.systemKey);
+ const options=users.map(u=>'<option value="'+esc(u.supabaseId)+'">@'+esc(u.username)+' — '+esc(u.displayName||u.username)+'</option>').join("");
+ modal("Управление коинами",'<p style="color:#b9abc8;font-size:12px">Начисление доступно создателю и заместителю. Все операции сохраняются в истории.</p><select id="coin-target">'+options+'</select><input id="coin-amount" type="number" min="1" max="1000000" step="1" placeholder="Количество коинов"><input id="coin-reason" maxlength="160" placeholder="Причина начисления"><button id="coin-issue" '+(!users.length?'disabled':'')+'>Начислить коины</button>');
+}
+async function saveShopProduct(){
+ if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
+ const name=$("#shop-name")?.value.trim(),description=$("#shop-description")?.value.trim()||"",price=Number($("#shop-price")?.value),image=safeHttpUrl($("#shop-image")?.value.trim()),stockText=$("#shop-stock")?.value.trim(),stock=stockText===""?null:Number(stockText);
+ if(!name||name.length>80)return toast("Укажите название товара (до 80 символов)");
+ if(!Number.isSafeInteger(price)||price<1||price>100000000)return toast("Цена должна быть от 1 до 100 000 000 коинов");
+ if(stock!==null&&(!Number.isSafeInteger(stock)||stock<0))return toast("Остаток должен быть целым числом или пустым");
+ const button=$("#shop-product-create");if(button)button.disabled=true;
+ const {error}=await supabaseClient.from("kg_shop_products").insert({name,description,price,image_url:image||null,stock,is_active:true});
+ if(error){if(button)button.disabled=false;return toast("Не удалось добавить товар: "+error.message)}
+ toast("Товар добавлен в магазин");await openShopManagement();
+}
+async function deleteShopProduct(id){
+ if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
+ if(!confirm("Удалить товар из каталога?"))return;
+ const {error}=await supabaseClient.from("kg_shop_products").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",id);
+ if(error)return toast("Не удалось скрыть товар: "+error.message);
+ toast("Товар убран из магазина");await openShopManagement();
+}
+async function openShopManagement(){
+ if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
+ const {data:products,error}=await supabaseClient.from("kg_shop_products").select("id,name,price,stock,is_active").order("created_at",{ascending:false});
+ if(error)return toast("Не удалось загрузить товары: "+error.message);
+ const rows=(products||[]).map(p=>'<div class="admin-row"><b>'+esc(p.name)+'</b><br>'+Number(p.price).toLocaleString("ru-RU")+' 🪙 · '+(p.stock===null?"Без ограничений":"Остаток: "+p.stock)+' · '+(p.is_active?"В продаже":"Скрыт")+'<br><button class="danger" data-shop-delete="'+esc(p.id)+'">Убрать из магазина</button></div>').join("")||'<p class="empty">Товаров пока нет.</p>';
+ modal("Управление магазином",'<p style="font-size:12px;color:#b9abc8">Только создатель может добавлять и убирать товары. Пустой остаток означает неограниченное количество.</p><h3>Добавить товар</h3><input id="shop-name" maxlength="80" placeholder="Название товара"><textarea id="shop-description" maxlength="500" placeholder="Описание товара"></textarea><input id="shop-price" type="number" min="1" step="1" placeholder="Цена в коинах"><input id="shop-image" type="url" placeholder="Ссылка на изображение (необязательно)"><input id="shop-stock" type="number" min="0" step="1" placeholder="Количество (пусто — без ограничений)"><button id="shop-product-create">Добавить товар</button><hr><h3>Товары</h3>'+rows);
+}
+async function buyShopProduct(id){
+ const button=document.querySelector('[data-shop-buy="'+CSS.escape(String(id))+'"]');if(button)button.disabled=true;
+ const {data,error}=await supabaseClient.rpc("kg_buy_shop_product",{p_product_id:id});
+ if(error){if(button)button.disabled=false;return toast("Не удалось купить товар: "+error.message)}
+ toast("Покупка оформлена: "+(data?.product||"товар"));
+ await openCoinShop();
 }
 function panels(which){
  if(which==="shop"){openCoinShop();return}
+ if(which==="shop-manage"){openShopManagement();return}
  if(which==="ai"){kolorAIHistory=[];modal("Kolor AI",`<div id="ai-log" style="display:flex;flex-direction:column;gap:9px;max-height:48dvh;overflow:auto;padding:4px 0"><p style="color:#aa9db8;font-size:12px">Привет! Я Kolor AI. Задай вопрос — отвечу прямо здесь.</p></div><textarea id="aiprompt" maxlength="4000" placeholder="Напишите сообщение..."></textarea><button id="askai">Отправить</button><p id="aianswer" style="font-size:12px;color:#ffb4c4"></p>`);}
  if(which==="theme")modal("Темы",`<select id="theme"><option value="violet">Фиолетовая</option><option value="midnight">Ночная</option><option value="ocean">Океан</option><option value="rose">Розовая</option></select><button id="savetheme">Применить</button>`);
 }
