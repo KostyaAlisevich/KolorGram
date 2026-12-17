@@ -234,6 +234,8 @@ async function saveRemoteProfile(authUser, username, displayName){
 
 // KolorGram 3.1: shared Supabase chats and messages.
 let remoteChannel=null;
+let activeCall=null;
+const seenIncomingCalls=new Set();
 async function loadRemoteUsers(){
  const {data,error}=await supabaseClient.from("profiles").select("id,username,display_name,bio,role,is_verified,is_banned").order("username");
  if(error)throw error;
@@ -277,7 +279,108 @@ function subscribeRemote(){
  .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats)
  .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
  .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
+ .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
+ .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"caller_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
+ .on("postgres_changes",{event:"*",schema:"public",table:"call_signals",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallSignal(payload.new))
  .subscribe();
+}
+function callPeerName(peerId){return db.users.find(u=>u.supabaseId===peerId)?.displayName||"Пользователь"}
+function callPanel(title,html){modal(title,html);$("#modbody").dataset.view="call"}
+async function sendCallSignal(type,payload){
+ if(!activeCall)throw Error("Звонок уже завершён");
+ const {error}=await supabaseClient.from("call_signals").insert({call_id:activeCall.id,sender_id:me.supabaseId,receiver_id:activeCall.peerId,signal_type:type,payload});
+ if(error)throw error;
+}
+async function setupAudioPeer(){
+ const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+ activeCall.localStream=stream;
+ const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
+ activeCall.pc=pc;
+ stream.getTracks().forEach(track=>pc.addTrack(track,stream));
+ pc.onicecandidate=event=>{if(event.candidate)sendCallSignal("ice_candidate",event.candidate.toJSON()).catch(err=>toast("Ошибка передачи аудио-сигнала: "+err.message))};
+ pc.ontrack=event=>{
+  let audio=$("#call-audio");
+  if(!audio){audio=document.createElement("audio");audio.id="call-audio";audio.autoplay=true;audio.playsInline=true;audio.style.display="none";$("#modbody").append(audio)}
+  audio.srcObject=event.streams[0];audio.play().catch(()=>toast("Нажмите на экран, чтобы включить звук"));
+ };
+ pc.onconnectionstatechange=()=>{
+  if(!activeCall)return;
+  if(pc.connectionState==="connected"){$("#call-status")&&($("#call-status").textContent="Соединение установлено")}
+  if(["failed","disconnected"].includes(pc.connectionState)){$("#call-status")&&($("#call-status").textContent="Связь прервана или не установлена")}
+ };
+ return pc;
+}
+async function startAudioCall(){
+ if(!me?.supabaseId)return toast("Для звонка войдите в аккаунт");
+ if(!active?.remote||active.type!=="direct")return toast("Откройте личный чат с пользователем");
+ if(activeCall)return toast("Сначала завершите текущий звонок");
+ const peerId=active.members.find(id=>id!==me.supabaseId);
+ if(!peerId)return toast("Не удалось определить собеседника");
+ try{
+  const {data:row,error}=await supabaseClient.from("calls").insert({caller_id:me.supabaseId,receiver_id:peerId,status:"ringing"}).select("*").single();
+  if(error)throw error;
+  activeCall={id:row.id,peerId,caller:true,pendingIce:[]};
+  callPanel("Аудиозвонок",`<p>Вызов: <b>${esc(callPeerName(peerId))}</b></p><p id="call-status">Вызов пользователя…</p><button id="call-end">Отменить звонок</button>`);
+  await setupAudioPeer();
+  const offer=await activeCall.pc.createOffer();
+  await activeCall.pc.setLocalDescription(offer);
+  await sendCallSignal("offer",offer.toJSON?offer.toJSON():{type:offer.type,sdp:offer.sdp});
+ }catch(err){toast("Не удалось начать звонок: "+err.message);await finishAudioCall("failed")}
+}
+async function handleCallRow(payload){
+ const row=payload?.new;if(!row)return;
+ if(row.status==="ringing"&&row.receiver_id===me.supabaseId&&!activeCall&&!seenIncomingCalls.has(row.id)){
+  seenIncomingCalls.add(row.id);
+  if(activeCall){await supabaseClient.from("calls").update({status:"missed",ended_at:new Date().toISOString()}).eq("id",row.id);return}
+  activeCall={id:row.id,peerId:row.caller_id,caller:false,pendingIce:[]};
+  callPanel("Входящий аудиозвонок",`<p>Звонит: <b>${esc(callPeerName(row.caller_id))}</b></p><button id="call-accept">Принять</button><button id="call-reject">Отклонить</button>`);
+ }
+ if(activeCall?.id===row.id&&["rejected","ended","missed","cancelled","failed"].includes(row.status)){
+  const wasActive=!!activeCall;
+  await cleanupAudioCall();
+  if(wasActive)toast("Звонок завершён");
+ }
+ if(activeCall?.id===row.id&&row.status==="accepted"&&$("#call-status"))$("#call-status").textContent="Собеседник ответил. Подключаем звук…";
+}
+async function handleCallSignal(signal){
+ if(!signal||!activeCall||signal.call_id!==activeCall.id)return;
+ try{
+  if(signal.signal_type==="answer"&&activeCall.caller&&activeCall.pc){
+   await activeCall.pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
+   for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
+   if($("#call-status"))$("#call-status").textContent="Подключение…";
+  }else if(signal.signal_type==="ice_candidate"&&activeCall.pc&&signal.payload){
+   if(!activeCall.pc.remoteDescription){activeCall.pendingIce=activeCall.pendingIce||[];activeCall.pendingIce.push(signal.payload)}else await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
+  }
+ }catch(err){toast("Ошибка соединения: "+err.message)}
+}
+async function acceptAudioCall(){
+ if(!activeCall||activeCall.caller)return;
+ try{
+  const id=activeCall.id;
+  const {error:updateError}=await supabaseClient.from("calls").update({status:"accepted",answered_at:new Date().toISOString()}).eq("id",id);
+  if(updateError)throw updateError;
+  callPanel("Аудиозвонок",`<p>Разговор с <b>${esc(callPeerName(activeCall.peerId))}</b></p><p id="call-status">Подключение…</p><button id="call-end">Завершить звонок</button>`);
+  await setupAudioPeer();
+  const {data:offers,error}=await supabaseClient.from("call_signals").select("*").eq("call_id",id).eq("signal_type","offer").order("created_at",{ascending:true}).limit(1);
+  if(error)throw error;if(!offers?.length)throw Error("Предложение звонка не найдено");
+  await activeCall.pc.setRemoteDescription(new RTCSessionDescription(offers[0].payload));
+  for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
+  const answer=await activeCall.pc.createAnswer();await activeCall.pc.setLocalDescription(answer);
+  await sendCallSignal("answer",answer.toJSON?answer.toJSON():{type:answer.type,sdp:answer.sdp});
+ }catch(err){toast("Не удалось принять звонок: "+err.message);await finishAudioCall("failed")}
+}
+async function finishAudioCall(status="ended"){
+ if(!activeCall)return;
+ const id=activeCall.id;
+ try{await supabaseClient.from("calls").update({status,ended_at:new Date().toISOString()}).eq("id",id)}catch(e){}
+ await cleanupAudioCall();
+}
+async function cleanupAudioCall(){
+ if(activeCall?.pc){activeCall.pc.ontrack=null;activeCall.pc.close()}
+ if(activeCall?.localStream)activeCall.localStream.getTracks().forEach(t=>t.stop());
+ activeCall=null;
+ $("#modal").classList.add("hidden");
 }
 async function remoteSetRole(userId,role){
  const {error}=await supabaseClient.rpc("kg_set_user_role",{p_target_user_id:userId,p_new_role:role});
@@ -354,6 +457,9 @@ $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
 $("#modbody").addEventListener("click",e=>{
+ if(e.target.id==="call-accept")acceptAudioCall();
+ if(e.target.id==="call-reject")finishAudioCall("rejected");
+ if(e.target.id==="call-end")finishAudioCall("ended");
 
  if(e.target.id==="admusers")showUsersAdmin();
  if(e.target.id==="support-create"){
@@ -474,8 +580,8 @@ $("#profile").onclick=()=>modal("Профиль",`<input id="pname" value="${esc
 function cleanStories(){const now=Date.now();db.stories=db.stories.filter(s=>s.expiresAt>now);save()}
 function loadStories(){cleanStories();$("#storylist").innerHTML=db.stories.map(s=>`<button data-story="${s.id}" title="${esc(s.caption||"История")}">${esc(userById(s.owner)?.displayName||"Пользователь")}</button>`).join("");document.querySelectorAll("[data-story]").forEach(b=>b.onclick=()=>{const s=db.stories.find(x=>x.id===b.dataset.story);if(s)modal("История",`<p>${esc(s.caption||"")}</p>${s.data.startsWith("data:image")?`<img src="${s.data}" style="max-width:100%;border-radius:12px">`:`<a href="${s.data}" download="${esc(s.name)}">Открыть файл</a>`}`)})}
 $("#addstory").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="image/*,video/*";inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>2*1024*1024){toast("История должна быть не больше 2 МБ");return}readFile(f,data=>{db.stories.push({id:uid(),owner:me.id,name:f.name,type:f.type,data,caption:f.name,createdAt:Date.now(),expiresAt:Date.now()+86400000});save();loadStories();toast("История сохранена на 24 часа")})};inp.click()};
-$("#call").onclick=()=>toast("Звонки недоступны без сервера или внешнего WebRTC-сервиса");
-$("#video").onclick=()=>toast("Видеозвонки недоступны без сервера или внешнего WebRTC-сервиса");
+$("#call").onclick=()=>startAudioCall();
+$("#video").remove();
 $("#pin").onclick=()=>toast("Локальный режим: данные хранятся только в этом браузере");
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 function renderCloudList(){const box=$("#cloudlist");if(!box)return;const files=db.cloud.filter(x=>x.owner===me.id);box.innerHTML=files.map(f=>`<p>${esc(f.name)} · ${(f.size/1024).toFixed(1)} KB <button data-cloud-download="${f.id}">Скачать</button><button data-cloud-delete="${f.id}">Удалить</button></p>`).join("")||"<p>Файлов пока нет</p>";box.querySelectorAll("[data-cloud-download]").forEach(b=>b.onclick=()=>{const f=db.cloud.find(x=>x.id===b.dataset.cloudDownload);if(f){const a=document.createElement("a");a.href=f.data;a.download=f.name;a.click()}})}
