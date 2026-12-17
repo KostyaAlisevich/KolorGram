@@ -207,7 +207,7 @@ async function start(){
  $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());$("#myletter").textContent=(me.displayName||"K")[0].toUpperCase();
  refreshChats();loadStories();
 }
-function setAuthMode(next){mode=next;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.mode===mode));$("#displayName").classList.toggle("hidden",mode!=="register");const u=document.querySelector("input[name=username]");u.classList.toggle("hidden",mode!=="register");u.required=mode==="register";$("#email").placeholder=mode==="register"?"Электронная почта":"Электронная почта";}
+function setAuthMode(next){mode=next;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("active",x.dataset.mode===mode));$("#displayName").classList.toggle("hidden",mode!=="register");const u=document.querySelector("input[name=username]");u.classList.toggle("hidden",mode!=="register");u.required=mode==="register";const p=document.querySelector("input[name=password]");p.minLength=mode==="register"?10:0;p.autocomplete=mode==="register"?"new-password":"current-password";p.placeholder=mode==="register"?"Пароль (от 10 символов)":"Пароль";$("#email").placeholder="Электронная почта";$("#autherr").textContent="";}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setAuthMode(b.dataset.mode));
 async function loadRemoteProfile(authUser, fallback={}){
   let {data:profile,error}=await supabaseClient.from("profiles").select("*").eq("id",authUser.id).maybeSingle();
@@ -394,26 +394,35 @@ $("#authform").onsubmit=async e=>{
  const submit=e.target.querySelector("button.primary");submit.disabled=true;submit.textContent="Подключение...";
  try{
   if(!supabaseClient)throw Error("Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.");
+  if(!email || !password)throw Error("Введите электронную почту и пароль.");
   if(mode==="register"){
+   if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error("Логин: от 3 до 24 символов, только латинские буквы, цифры и _.");
+   if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
    const displayName=String(f.get("displayName")).trim()||username;
-   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName}}});
+   if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
+   const {data:existing,error:checkError}=await supabaseClient.from("profiles").select("id").eq("username",username).limit(1);
+   if(checkError)throw Error("Не удалось проверить логин: "+checkError.message);
+   if(existing?.length)throw Error("Этот логин уже занят. Выберите другой.");
+   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
    if(error)throw error;
-   if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));start();}
-   else {$("#autherr").textContent="Проверьте почту и подтвердите регистрацию. После подтверждения войдите по email и паролю.";}
+   if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
+   else {$("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";}
   }else{
    const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
    me=await loadRemoteProfile(data.user);if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
-   localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";start();
+   localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";await start();
   }
  }catch(x){$("#autherr").textContent=x.message||"Ошибка авторизации"}
  finally{submit.disabled=false;submit.textContent="Продолжить"}
 };
 async function boot(){
- load();
- if(!supabaseClient){$("#autherr").textContent="Supabase SDK не загрузился. Проверьте интернет.";return}
- const {data,error}=await supabaseClient.auth.getSession();
- if(error){$("#autherr").textContent=error.message;return}
- if(data.session?.user){try{me=await loadRemoteProfile(data.session.user);if(me.banned){await supabaseClient.auth.signOut();me=null;return}localStorage.setItem(DB_KEY+"_session",String(me.id));start()}catch(e){$("#autherr").textContent="Не удалось загрузить профиль: "+e.message}}
+ load();setAuthMode("login");
+ if(!supabaseClient){$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";return}
+ try{
+  const {data,error}=await supabaseClient.auth.getSession();
+  if(error)throw error;
+  if(data.session?.user){me=await loadRemoteProfile(data.session.user);if(me.banned){await supabaseClient.auth.signOut();me=null;$("#autherr").textContent="Этот аккаунт заблокирован.";return}localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
+ }catch(e){$("#autherr").textContent="Не удалось восстановить вход: "+(e.message||"ошибка Supabase");}
 }
 $("#staffpanel").onclick=renderAdminPanel;
 $("#logout").onclick=async()=>{try{await supabaseClient?.auth.signOut()}catch(e){}localStorage.removeItem(DB_KEY+"_session");me=null;active=null;location.reload()};
