@@ -548,10 +548,10 @@ async function sendMessage(body, fileData=null, fileName=""){
  if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}
  active.messages.push(m);drawMsg(m);refreshChats();sendTypingState(false);
 }
-async function requestKolorBotReply(message){
+async function requestKolorBotReply(message,imageData=null){
  const {data:{session}}=await supabaseClient.auth.getSession();
  if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
- const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history:[]})});
+ const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history:[],imageData})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(result.error||"Kolor AI: ошибка сервера ("+response.status+")");
  if(!result.reply)throw Error("Kolor AI не вернул ответ.");
@@ -701,7 +701,7 @@ $("#search").oninput=()=>{
 };
 function readFile(file,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.onerror=()=>toast("Не удалось прочитать файл");r.readAsDataURL(file)}
 $("#filebtn").onclick=()=>$("#file").click();
-$("#file").onchange=()=>{const f=$("#file").files[0];if(!f||!active)return;if(f.size>3*1024*1024){toast("Для браузерного хранения выберите файл до 3 МБ");return}readFile(f,data=>{sendMessage("",data,f.name);$("#file").value="";toast("Файл добавлен в локальный чат")})};
+$("#file").onchange=()=>{const f=$("#file").files[0];if(!f||!active)return;if(f.size>3*1024*1024){toast("Выберите файл до 3 МБ");$("#file").value="";return}const isBot=active.title==="Kolor Bot",isImage=f.type.startsWith("image/");if(isBot&&isImage&&!["image/jpeg","image/png","image/webp"].includes(f.type)){toast("Kolor Bot распознаёт JPG, PNG и WEBP");$("#file").value="";return}readFile(f,data=>{const chatId=active?.id;sendMessage("",data,f.name);$("#file").value="";if(isBot&&isImage){const log=$("#messages"),pending=document.createElement("div");pending.textContent="Kolor Bot анализирует фото…";pending.style.cssText="align-self:flex-start;color:#b99cda;font-size:12px;padding:8px";log.appendChild(pending);log.scrollTop=log.scrollHeight;requestKolorBotReply("Опиши это изображение. Если на нём есть текст, прочитай его.",data).then(answer=>{pending.remove();if(active?.id!==chatId)return;const bubble=document.createElement("div");bubble.textContent=answer;bubble.style.cssText="align-self:flex-start;max-width:85%;padding:10px 13px;margin:4px 0;border-radius:13px;background:#241d2e;color:#fff;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere";log.appendChild(bubble);log.scrollTop=log.scrollHeight}).catch(err=>{pending.remove();toast(err.message||"Kolor Bot не смог распознать фото")})}else toast("Файл отправлен")})};
 $("#voicebtn").onclick=async()=>{
  if(!active)return;
  if(!recorder){try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recorder=new MediaRecorder(stream);recordChunks=[];recorder.ondataavailable=e=>recordChunks.push(e.data);recorder.onstop=()=>{const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size>3*1024*1024){toast("Запись слишком большая");return}readFile(new File([blob],"voice.webm",{type:blob.type}),data=>sendMessage("🎙 Голосовое сообщение",data,"voice.webm"));stream.getTracks().forEach(t=>t.stop());recorder=null;$("#voicebtn").textContent="🎙 Голосовое"};recorder.start();$("#voicebtn").textContent="■ Остановить"}catch(e){toast("Не удалось получить доступ к микрофону")}}
