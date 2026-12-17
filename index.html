@@ -933,17 +933,6 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="chat-user-profile"&&active){const peer=directChatPeer(active);if(peer?.supabaseId){$("#modal").classList.add("hidden");openProfile(peer.supabaseId)}else toast("Профиль пользователя пока недоступен")}
  if(e.target.id==="chat-refresh"){const chatId=active?.id;$("#modal").classList.add("hidden");if(me?.supabaseId)loadRemoteChats().then(()=>{if(chatId)openChat(chatId);toast("Чат обновлён")}).catch(err=>toast("Не удалось обновить чат: "+err.message));else toast("Войдите в аккаунт для обновления")}
  if(e.target.id==="chat-info"){if(active)modal("Информация о чате",'<p><b>'+esc(chatTitle(active))+'</b></p><p>Тип: '+(active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал")+'</p><p>Участников: '+(active.members?.length||1)+'</p><p>Сообщений: '+(active.messages?.length||0)+'</p>')}
- if(e.target.id==="saveprofile"){
-   (async()=>{
-     const newp=$("#newpass").value;
-     if(newp){if(newp.length<10)return toast("Новый пароль должен содержать минимум 10 символов");const {error}=await supabaseClient.auth.updateUser({password:newp});if(error)return toast(error.message)}
-     me.displayName=$("#pname").value.trim()||me.username;me.bio=$("#pbio").value;
-     if(me.supabaseId){const {error}=await supabaseClient.from("profiles").update({display_name:me.displayName,bio:me.bio}).eq("id",me.supabaseId);if(error)return toast("Не удалось сохранить профиль: "+error.message)}
-     persistUser();
-     $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myletter").textContent=me.displayName[0].toUpperCase();
-     $("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#modal").classList.add("hidden");toast("Профиль сохранён");
-   })();
- }
  if(e.target.id==="savetheme"){me.theme=$("#theme").value;document.documentElement.dataset.theme=me.theme;persistUser();toast("Тема сохранена")}
  if(e.target.id==="askai"){askKolorAI().catch(err=>{$("#aianswer").textContent=err.message||"Не удалось связаться с Kolor AI";e.target.disabled=false;e.target.textContent="Отправить"})}
 });
