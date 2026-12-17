@@ -1,7 +1,7 @@
 // Vercel Serverless Function: KolorGram AI bot
-// Required Vercel environment variables: OPENAI_API_KEY, SUPABASE_URL,
+// Required Vercel environment variables: GROQ_API_KEY, SUPABASE_URL,
 // SUPABASE_ANON_KEY (the project's publishable/anon key).
-const OPENAI_URL = "https://api.openai.com/v1/chat/completions";
+const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -16,8 +16,8 @@ module.exports = async function handler(req, res) {
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (!supabaseUrl || !supabaseKey || !openaiKey) {
+  const groqKey = process.env.OPENAI_API_KEY;
+  if (!supabaseUrl || !supabaseKey || !groqKey) {
     return res.status(503).json({ error: "Сервер не настроен: добавьте OPENAI_API_KEY, SUPABASE_URL и SUPABASE_ANON_KEY в Vercel." });
   }
 
@@ -37,11 +37,11 @@ module.exports = async function handler(req, res) {
       x && ["user", "assistant"].includes(x.role) && typeof x.content === "string"
     ).map(x => ({ role: x.role, content: x.content.slice(0, 4000) })) : [];
 
-    const aiResponse = await fetch(OPENAI_URL, {
+    const aiResponse = await fetch(GROQ_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + openaiKey },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: "llama-3.3-70b-versatile",
         messages: [
           { role: "system", content: "Ты Kolor AI — дружелюбный помощник внутри мессенджера KolorGram. Отвечай на русском, понятно и уважительно. Пользователь может быть несовершеннолетним: соблюдай возрастную безопасность, не помогай с опасными действиями, насилием, самоповреждением, наркотиками, алкоголем, сексуальным контентом или обходом закона. Не проси пароли, коды входа, API-ключи и другие секреты. Не утверждай, что можешь видеть чаты, файлы или данные KolorGram, если они не переданы в запросе. Если не знаешь — честно скажи." },
           ...history,
