@@ -131,10 +131,10 @@ function visibleChats(){return db.chats.filter(c=>c.members.includes(me.id))}
 function refreshChats(){chats=visibleChats();renderChats()}
 function unreadCount(c){return (c.messages||[]).filter(m=>m.sender_id!==me?.supabaseId&&!m.readByMe).length}
 function chatPrefKey(c){return String(c?.id??"")}
-function getChatPrefs(c){return chatPrefs[chatPrefKey(c)]||{pinned:false,muted:false}}
-function saveChatPrefs(c,patch){const key=chatPrefKey(c);chatPrefs[key]={...getChatPrefs(c),...patch};try{localStorage.setItem("kolorgram_chat_prefs_"+String(me?.supabaseId||me?.id||"guest"),JSON.stringify(chatPrefs))}catch(e){}renderChats()}
-let chatPrefs={};
-try{chatPrefs=JSON.parse(localStorage.getItem("kolorgram_chat_prefs_"+String(me?.supabaseId||me?.id||"guest"))||"{}")||{}}catch(e){chatPrefs={}}
+let chatPrefs={},chatPrefsOwner=null;
+function ensureChatPrefs(){const owner=String(me?.supabaseId||me?.id||"guest");if(owner===chatPrefsOwner)return;chatPrefsOwner=owner;try{chatPrefs=JSON.parse(localStorage.getItem("kolorgram_chat_prefs_"+owner)||"{}")||{}}catch(e){chatPrefs={}}}
+function getChatPrefs(c){ensureChatPrefs();return chatPrefs[chatPrefKey(c)]||{pinned:false,muted:false}}
+function saveChatPrefs(c,patch){ensureChatPrefs();const key=chatPrefKey(c);chatPrefs[key]={...getChatPrefs(c),...patch};try{localStorage.setItem("kolorgram_chat_prefs_"+chatPrefsOwner,JSON.stringify(chatPrefs))}catch(e){}renderChats()}
 function renderChats(){
  const list=chats.filter(c=>filter==="all"||c.type===filter).sort((a,b)=>Number(getChatPrefs(b).pinned)-Number(getChatPrefs(a).pinned));
  $("#chats").innerHTML=list.map(c=>{const n=unreadCount(c),peer=c.type==="direct"?directChatPeer(c):null,avatar=safeHttpUrl(peer?.avatarUrl||peer?.avatar_url);const face=avatar?'<img src="'+esc(avatar)+'" alt="Аватар" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">':(c.type==="channel"?"▣":c.type==="group"?"♧":esc((chatTitle(c)||"?")[0].toUpperCase()));return '<div class="chatitem '+(active&&active.id===c.id?"active":"")+'" data-id="'+esc(c.id)+'"><i>'+face+'</i><div><b>'+esc(chatTitle(c))+'</b><small>'+esc(c.messages.at(-1)?.body||c.description||"Начните общение")+'</small></div>'+(getChatPrefs(c).pinned?'<span title="Закреплено" style="color:#c6a4ff;margin-left:auto">📌</span>':"")+(getChatPrefs(c).muted?'<span title="Уведомления отключены" style="color:#a99bb8">🔕</span>':"")+(n?'<span class="unread-badge">'+(n>99?"99+":n)+'</span>':"")+'</div>'}).join("")||'<p class="empty">Чатов пока нет</p>';
