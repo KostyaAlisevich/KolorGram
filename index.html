@@ -19,9 +19,79 @@
 .wall-cover{height:150px;border-radius:15px;background:linear-gradient(120deg,#55347d,#21172d);background-size:cover;background-position:center;margin-bottom:-38px}
 .wall-avatar{width:86px;height:86px;min-width:86px;flex:0 0 86px;overflow:hidden;border-radius:24px;border:4px solid #1b1524;background:#68439d;object-fit:contain;display:grid;place-items:center;font-size:30px;font-weight:800;position:relative;margin-left:18px}.wall-head-info{flex:1;min-width:0;overflow-wrap:anywhere}.wall-head-info h2{overflow-wrap:anywhere}
 .wall-head{display:flex;align-items:end;gap:14px;margin-bottom:16px}.wall-head-info{padding-bottom:5px;min-width:0}.wall-head-info h2{margin:0 0 4px;font-size:20px}.wall-head-info small{color:#b7a8c7}.wall-status{color:#d0c0e0;font-size:12px;margin:8px 0}.wall-post{background:#241d2e;border:1px solid #40334e;border-radius:14px;padding:13px;margin:10px 0;overflow-wrap:anywhere}.wall-post img{max-width:100%;max-height:360px;object-fit:contain;border-radius:10px;margin-top:9px}.wall-post small{color:#a99bb8;font-size:10px}.wall-post button{font-size:11px!important;padding:6px 9px!important}.wall-editor{background:#211a2b;border:1px solid #49385d;border-radius:14px;padding:12px;margin:12px 0}.wall-editor textarea{min-height:78px}.wall-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:520px){.wall-grid{grid-template-columns:1fr}.wall-cover{height:115px}}
+
+/* VK-inspired KolorGram interface refresh — keeps existing IDs and behavior */
+:root{color-scheme:dark;--kg-accent:#8b5bd2;--kg-line:#30283b;--kg-panel:#17131f;--kg-panel2:#211a2b}
+body{background:#0e0b13;letter-spacing:.05px}
+.app{grid-template-columns:clamp(285px,25vw,340px) minmax(0,1fr);gap:0;background:#0e0b13}
+.side{background:#15111b;border-right:1px solid #332a40;box-shadow:8px 0 30px #00000012}
+.side header{padding:0 18px;height:68px}
+.side header .brand i{box-shadow:0 5px 18px #8754cf55}
+.me{padding:13px 16px 15px;border-bottom:1px solid #30263a}
+.me>span{border-radius:50%;width:42px;height:42px;background:linear-gradient(145deg,#a779ff,#6740aa)}
+.me button{border-radius:9px;transition:.18s}
+.me button:hover,.side header button:hover{background:#45315c}
+.service-nav{padding:13px 14px 12px;border-bottom:1px solid #30263a}
+.service-title{font-size:9px;font-weight:800;letter-spacing:1.5px;color:#9588a5;margin:0 0 9px 3px}
+.service-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.service-grid button{min-width:0;display:flex;align-items:center;gap:9px;text-align:left;border:1px solid transparent;border-radius:10px;padding:9px 10px;background:#211a2a;color:#e8def2;font-size:11px;transition:background .18s,border-color .18s,transform .18s}
+.service-grid button:hover{background:#30233e;border-color:#58416e;transform:translateY(-1px)}
+.service-grid button span{width:24px;height:24px;display:grid;place-items:center;border-radius:8px;background:#493365;color:#e8d6ff;font-size:14px;flex:none}
+.stories{padding:12px 15px;border-top:0}
+.stories>b{font-size:12px;letter-spacing:.2px}
+.stories #storylist button{border-radius:12px;background:#241b30;border-color:#60477a;padding:7px 11px}
+.search{height:40px;margin:12px 15px 10px;width:calc(100% - 30px);border-radius:12px;background:#211a2b;border-color:#342a41;font-size:12px}
+.search:focus,input:focus,textarea:focus,select:focus{border-color:#9466d1;box-shadow:0 0 0 3px #9466d122}
+nav{padding:0 13px 12px;gap:5px;flex-wrap:wrap}
+nav button{font-size:10px;padding:8px 12px;background:#211a2b}
+nav button.active{background:#69459a;box-shadow:0 3px 10px #68439d35}
+.chatitem{margin:2px 8px;padding:11px 10px;border-radius:12px;border-left:0;transition:background .15s}
+.chatitem:hover,.chatitem.active{background:#2a2037;border-left-color:transparent}
+.chatitem.active{box-shadow:inset 3px 0 #a879ff}
+.chatitem>i{border-radius:50%;width:43px;min-width:43px;height:43px;background:#3b2b50}
+.chatitem>i img{border-radius:50%}
+.chatitem b{font-size:12px;font-weight:700}
+.chatitem small{font-size:10px;color:#a99db5}
+.side footer{padding:13px 17px;color:#81758d}
+.main{background:radial-gradient(ellipse at 50% 0,#251934 0%,transparent 58%),#100d16}
+.chathead{height:68px;padding:0 22px;background:#17121eaa;backdrop-filter:blur(14px);border-bottom-color:#33283f}
+.chathead>span{border-radius:50%;background:linear-gradient(145deg,#a779ff,#6740aa)}
+.chathead b{font-size:14px}
+.chathead small{font-size:11px}
+.chathead button{border:1px solid #3b2d4b;border-radius:11px;background:#261d32;min-width:38px;min-height:36px}
+.chathead button:hover{background:#44305d}
+.messages{gap:12px;padding-top:24px;padding-bottom:24px}
+.msg{border-radius:17px;padding:11px 14px;box-shadow:0 3px 12px #00000012}
+.msg.mine{background:linear-gradient(135deg,#69459c,#563582);border-color:#7956a8}
+#send{border-radius:18px;background:#211a2b;border-color:#3b3048;padding:9px 10px}
+#send textarea{font-size:13px;padding:10px}
+#send button{border-radius:50%;width:42px;height:42px;background:linear-gradient(145deg,#a779ff,#7543d5)}
+.attachbar button{border:1px solid #3a2e49;background:#241c30;border-radius:10px;padding:8px 12px}
+.attachbar button:hover{background:#3b2a50}
+.welcome{max-width:650px;margin:auto;padding:32px}
+.welcome i{background:linear-gradient(145deg,#b58aff,#7044bd);box-shadow:0 15px 40px #7d4dc944}
+.welcome h1{letter-spacing:-1px}
+.quick button{border:1px solid #49365e;background:#241b30;border-radius:12px;padding:11px 15px}
+.quick button:hover{background:#39274f}
+.modalbox{border-radius:22px;box-shadow:0 25px 90px #0009}
+.primary{background:linear-gradient(100deg,#a779ff,#7543d5)}
+@media(max-width:700px){
+ .app{grid-template-columns:1fr}
+ .side header{height:60px}
+ .service-nav{padding:10px 12px}
+ .service-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+ .service-grid button{flex-direction:column;justify-content:center;gap:4px;padding:7px 2px;font-size:9px;text-align:center;white-space:normal;min-height:54px}
+ .service-grid button span{width:22px;height:22px}
+ .stories{padding:9px 12px}
+ .chatitem{margin:2px 7px;padding:10px}
+ .main{background:#100d16}
+ .chathead{height:58px;padding:0 8px}
+ .chathead>span{width:36px;height:36px}
+ .messages{padding:12px 10px}
+}
 </style></head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox"><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" placeholder="Уникальный логин" required minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль (от 10 символов)" required minlength="10" autocomplete="current-password"><button class="primary">Продолжить</button><p id="autherr"></p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
-<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 3.1 · Supabase</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call">☎</button><button id="video">▣</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram 3.0</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="cloud">Kolor Cloud</button><button data-panel="bots">Kolor Bots</button><button data-panel="admin">Админ-панель</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
+<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="service-nav"><div class="service-title">СЕРВИСЫ</div><div class="service-grid"><button data-panel="ai"><span>✦</span>Kolor AI</button><button data-panel="cloud"><span>☁</span>Kolor Cloud</button><button data-panel="bots"><span>♧</span>Kolor Bots</button><button data-panel="theme"><span>◐</span>Оформление</button><button data-panel="admin"><span>⚙</span>Инструменты</button></div></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 3.1 · Supabase</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call">☎</button><button id="video">▣</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram 3.0</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="cloud">Kolor Cloud</button><button data-panel="bots">Kolor Bots</button><button data-panel="admin">Админ-панель</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
 <div id="modal" class="modal hidden"><div class="modalbox"><button id="close">✕</button><h2 id="modtitle">KolorGram</h2><div id="modbody"></div></div></div><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 window.kgSwitchAuthMode=function(next){
