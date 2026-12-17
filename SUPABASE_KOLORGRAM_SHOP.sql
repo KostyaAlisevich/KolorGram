@@ -29,7 +29,7 @@ create or replace function public.kg_shop_update_timestamp()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
   new.updated_at := now();
   return new;
