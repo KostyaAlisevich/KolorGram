@@ -76,7 +76,13 @@ drop policy if exists kg_chat_members_insert_self_or_chat_creator on public.chat
 create policy kg_chat_members_insert_self_or_chat_creator
 on public.chat_members for insert to authenticated
 with check (
-  user_id = auth.uid()
+  (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.chats c
+      where c.id = chat_id and c.type = 'channel' and c.is_public = true
+    )
+  )
   or exists (
     select 1 from public.chats c
     where c.id = chat_id and c.created_by = auth.uid()
@@ -541,7 +547,10 @@ drop policy if exists kg_guard_chat_members_insert on public.chat_members;
 create policy kg_guard_chat_members_insert
 on public.chat_members as restrictive for insert to authenticated
 with check (
-  user_id = auth.uid()
+  (
+    user_id = auth.uid()
+    and exists (select 1 from public.chats c where c.id = chat_id and c.type = 'channel' and c.is_public = true)
+  )
   or exists (select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid())
 );
 
@@ -575,13 +584,22 @@ using (
 );
 
 drop policy if exists kg_guard_message_reads_write on public.message_reads;
-create policy kg_guard_message_reads_write
-on public.message_reads as restrictive for all to authenticated
-using (user_id = auth.uid())
+drop policy if exists kg_guard_message_reads_insert on public.message_reads;
+drop policy if exists kg_guard_message_reads_update on public.message_reads;
+drop policy if exists kg_guard_message_reads_delete on public.message_reads;
+create policy kg_guard_message_reads_insert
+on public.message_reads as restrictive for insert to authenticated
 with check (
   user_id = auth.uid()
   and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
 );
+create policy kg_guard_message_reads_update
+on public.message_reads as restrictive for update to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
+create policy kg_guard_message_reads_delete
+on public.message_reads as restrictive for delete to authenticated
+using (user_id = auth.uid());
 
 drop policy if exists kg_guard_message_reactions_select on public.message_reactions;
 create policy kg_guard_message_reactions_select
@@ -592,13 +610,22 @@ using (
 );
 
 drop policy if exists kg_guard_message_reactions_write on public.message_reactions;
-create policy kg_guard_message_reactions_write
-on public.message_reactions as restrictive for all to authenticated
-using (user_id = auth.uid())
+drop policy if exists kg_guard_message_reactions_insert on public.message_reactions;
+drop policy if exists kg_guard_message_reactions_update on public.message_reactions;
+drop policy if exists kg_guard_message_reactions_delete on public.message_reactions;
+create policy kg_guard_message_reactions_insert
+on public.message_reactions as restrictive for insert to authenticated
 with check (
   user_id = auth.uid()
   and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
 );
+create policy kg_guard_message_reactions_update
+on public.message_reactions as restrictive for update to authenticated
+using (user_id = auth.uid())
+with check (user_id = auth.uid());
+create policy kg_guard_message_reactions_delete
+on public.message_reactions as restrictive for delete to authenticated
+using (user_id = auth.uid());
 
 drop policy if exists kg_guard_attachments_read on storage.objects;
 create policy kg_guard_attachments_read
