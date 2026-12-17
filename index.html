@@ -464,8 +464,8 @@ function subscribeRemote(){
   if(row?.message_id&&row?.user_id&&row?.emoji)updateMessageReactions(row.message_id,row.user_id,row.emoji,payload.eventType!=="DELETE");
  })
  .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},()=>loadRemoteChats().catch(console.warn))
- .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
- .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.id)===String(active.id)||String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"caller_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
  .on("postgres_changes",{event:"*",schema:"public",table:"call_signals",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallSignal(payload.new))
