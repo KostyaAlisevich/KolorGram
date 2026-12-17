@@ -140,16 +140,6 @@ async function openSupportThread(ticketId){
  modal("Обращение: "+(t.subject||"Поддержка"),`${html}<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button><button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
  $("#modbody").dataset.view="support";
 }
-  const rows=tickets.map(c=>{
-    const requester=userById(c.members.find(id=>id!==staffSupportId()));
-    const last=c.messages.at(-1);
-    return `<div class="admin-row"><b>${esc(requester?.displayName||"Пользователь")}</b> · @${esc(requester?.username||"unknown")}
-    <br><span class="${c.supportTicket.status==="closed"?"ticket-closed":"ticket-open"}">${c.supportTicket.status==="closed"?"Закрыто":"Открыто"}</span> · ${esc(last?.body||"Вложение/обращение")}
-    <br><button data-ticket="${c.id}">Открыть диалог</button><button data-ticketstatus="${c.id}" data-status="${c.supportTicket.status==="closed"?"open":"closed"}">${c.supportTicket.status==="closed"?"Переоткрыть":"Закрыть"}</button>
-    </div>`;
-  }).join("");
-  modal("Очередь поддержки",rows||"<p>Новых обращений пока нет. Когда пользователь напишет в стартовый чат поддержки, обращение появится здесь.</p>");
-}
 function showModeration(){
   if(!hasRole("creator","deputy","admin","senior_moderator","moderator"))return toast("Недостаточно прав");
   const users=db.users.filter(u=>u.warns?.length);
