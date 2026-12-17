@@ -241,9 +241,8 @@ async function sendSupportChatMessage(body,chatOverride=active){
   if(!chat.supportTicket){
    const {data,error}=await supabaseClient.rpc("kg_create_support_ticket",{p_subject:"Обращение из чата KolorGram",p_message:message});
    if(error)throw error;
-   await loadSupportChats();
   }else{
-   if(chat.supportTicket.status==="closed"){toast("Это обращение закрыто. Создайте новое через поддержку.");return}
+   if(chat.supportTicket.status==="closed"){toast("Это обращение закрыто. Создайте новое через поддержку.");return false}
    const {error}=await supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:chat.supportTicket.id,p_message:message});
    if(error)throw error;
   }
@@ -276,7 +275,8 @@ async function openSupportThread(ticketId){
  if(replyError){toast("Не удалось загрузить ответы: "+replyError.message);return}
  const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
  const html=all.map(m=>{const u=db.users.find(x=>x.supabaseId===m.sender_id);return `<div class="admin-row"><b>${esc(m.sender_id===me.supabaseId?"Вы":u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"))}</b><p>${esc(m.message||"")}</p><small>${m.created_at?new Date(m.created_at).toLocaleString():""}</small></div>`}).join("");
- modal("Обращение: "+(t.subject||"Поддержка"),`${html}<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button><button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
+ const replyBox=t.status==="closed"?'<p class="ticket-closed">Обращение закрыто. Новые ответы недоступны.</p>':`<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button>`;
+ modal("Обращение: "+(t.subject||"Поддержка"),`${html}${replyBox}<button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
  $("#modbody").dataset.view="support";
 }
 async function showModeration(){
@@ -422,7 +422,7 @@ async function loadRemoteChats(){
   else console.warn("KolorGram reactions:",reactionError.message);
  }
  db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),memberRoles:Object.fromEntries((allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>[String(m.user_id),m.member_role])),messages:byChat.get(c.id)||[],isPublic:!!c.is_public,isOfficial:!!c.is_official,remote:true}));
- for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
+ for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,86400);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();await loadSupportChats();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
 async function createRemoteChat(type,title,memberIds){
@@ -691,7 +691,7 @@ function sendTypingState(typing){if(!typingChannel)return;const now=Date.now();i
 function drawMsg(m){
  const el=$("#messages");if(el.querySelector(`[data-id="${m.id}"]`))return;
  const isBotMessage=m.message_type==="bot",own=!isBotMessage&&(String(m.sender_id)===String(me.id)||String(m.sender_id)===String(me.supabaseId)),d=document.createElement("div");d.className="msg "+(own?"mine":"");d.dataset.id=m.id;
- const imageFile=/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(m.fileName||"");
+ const imageFile=m.message_type==="image"||/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(m.fileName||"");
  const attachment=m.fileHref?(m.message_type==="voice"?`<div class="voice-attachment"><span>🎙</span><div><b>Голосовое сообщение</b><audio controls preload="metadata" src="${esc(m.fileHref)}"></audio></div><a href="${esc(m.fileHref)}" download="${esc(m.fileName||"voice.webm")}" title="Скачать">↓</a></div>`:imageFile?`<div class="photo-attachment"><button type="button" class="photo-preview" aria-label="Открыть фото в KolorGram"><img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" loading="lazy"></button><a class="attachment-download" href="${esc(m.fileHref)}" download="${esc(m.fileName||"photo")}">↓ Скачать фото</a></div>`:`<a href="${esc(m.fileHref)}" target="_blank" rel="noopener" download="${esc(m.fileName||"file")}">📎 ${esc(m.fileName||"Скачать файл")}</a>`):"";
  d.innerHTML=`${!own?`<b>${isBotMessage?"Kolor Bot":(userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь")}</b><br>`:""}${m.body&&m.message_type!=="voice"?`<span>${esc(m.body)}</span>`:""}${attachment?`<div class="message-attachment">${attachment}</div>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}${own&&m.remote?` <span class="msg-read ${m.readByOther?"seen":""}" title="${m.readByOther?"Прочитано":"Отправлено"}">${m.readByOther?"✓✓":"✓"}</span>`:""}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
  el.append(d);const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=async()=>{
@@ -718,14 +718,14 @@ async function sendMessage(body, fileData=null, fileName="",chatOverride=active)
    filePath=chat.id+"/"+crypto.randomUUID()+"-"+safeName;
    const {error:uploadError}=await supabaseClient.storage.from("attachments").upload(filePath,blob,{contentType:blob.type||"application/octet-stream",upsert:false});
    if(uploadError)throw uploadError;
-   kind=String(fileName||"").toLowerCase().startsWith("voice.")?"voice":"file";
+   kind=String(fileName||"").toLowerCase().startsWith("voice.")?"voice":(["image/jpeg","image/png","image/webp","image/gif","image/avif","image/bmp"].includes(blob.type)?"image":"file");
   }catch(err){toast("Не удалось загрузить файл: "+err.message);return false}
  }
  const payload={chat_id:chat.id,sender_id:me.supabaseId,content:body||"",message_type:kind,file_url:filePath,file_name:fileName||null};
  const {data,error}=await supabaseClient.from("messages").insert(payload).select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at").single();
  if(error){if(filePath)await supabaseClient.storage.from("attachments").remove([filePath]);toast("Не удалось отправить сообщение: "+error.message);return false}
  const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,file_url:data.file_url,fileName:data.file_name,message_type:data.message_type,reactions:{},remote:true};
- if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}
+ if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,86400);if(!signed.error)m.fileHref=signed.data.signedUrl;}
  const target=db.chats.find(c=>String(c.id)===String(chat.id));
  if(target&&!target.messages.some(x=>String(x.id)===String(m.id)))target.messages.push(m);
  if(active&&String(active.id)===String(chat.id))drawMsg(m);
@@ -739,7 +739,7 @@ async function saveKolorBotReply(chatId,answer){
 async function requestKolorBotReply(message,imageData=null,chatId=active?.id){
  const {data:{session}}=await supabaseClient.auth.getSession();
  if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
- const history=(db.chats.find(c=>String(c.id)===String(chatId))?.messages||[]).slice(-13).filter(m=>m.message_type!=="file"&&m.message_type!=="voice").map(m=>({role:m.message_type==="bot"?"assistant":"user",content:String(m.body||"").slice(0,4000)})).filter((x,i,a)=>x.content&&!(i===a.length-1&&x.role==="user"&&x.content===String(message||"").trim())).slice(-12);const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history,imageData})});
+ const history=(db.chats.find(c=>String(c.id)===String(chatId))?.messages||[]).slice(-13).filter(m=>m.message_type!=="file"&&m.message_type!=="image"&&m.message_type!=="voice").map(m=>({role:m.message_type==="bot"?"assistant":"user",content:String(m.body||"").slice(0,4000)})).filter((x,i,a)=>x.content&&!(i===a.length-1&&x.role==="user"&&x.content===String(message||"").trim())).slice(-12);const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history,imageData})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(result.error||"Kolor AI: ошибка сервера ("+response.status+")");
  if(!result.reply)throw Error("Kolor AI не вернул ответ.");
