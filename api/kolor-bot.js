@@ -30,8 +30,12 @@ module.exports = async function handler(req, res) {
 
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const message = String(body.message || "").trim();
-    if (!message || message.length > 4000) {
-      return res.status(400).json({ error: "Сообщение должно содержать от 1 до 4000 символов." });
+    const imageData = typeof body.imageData === "string" ? body.imageData : "";
+    if ((!message && !imageData) || message.length > 4000) {
+      return res.status(400).json({ error: "Добавьте текст или изображение. Текст — до 4000 символов." });
+    }
+    if (imageData && (!/^data:image\/(jpeg|png|webp);base64,/i.test(imageData) || imageData.length > 4200000)) {
+      return res.status(400).json({ error: "Поддерживаются изображения JPG, PNG и WEBP размером до 3 МБ." });
     }
     const history = Array.isArray(body.history) ? body.history.slice(-12).filter(x =>
       x && ["user", "assistant"].includes(x.role) && typeof x.content === "string"
@@ -41,11 +45,14 @@ module.exports = async function handler(req, res) {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + groqKey },
       body: JSON.stringify({
-        model: "llama-3.3-70b-versatile",
+        model: "qwen/qwen3.8-27b",
         messages: [
           { role: "system", content: "Ты Kolor AI — дружелюбный помощник внутри мессенджера KolorGram. Отвечай на русском, понятно и уважительно. Пользователь может быть несовершеннолетним: соблюдай возрастную безопасность, не помогай с опасными действиями, насилием, самоповреждением, наркотиками, алкоголем, сексуальным контентом или обходом закона. Не проси пароли, коды входа, API-ключи и другие секреты. Не утверждай, что можешь видеть чаты, файлы или данные KolorGram, если они не переданы в запросе. Если не знаешь — честно скажи." },
           ...history,
-          { role: "user", content: message }
+          { role: "user", content: imageData ? [
+            { type: "text", text: message || "Опиши изображение и ответь на вопрос пользователя по нему." },
+            { type: "image_url", image_url: { url: imageData } }
+          ] : message }
         ],
         temperature: 0.7,
         max_tokens: 600
