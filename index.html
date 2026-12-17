@@ -259,7 +259,7 @@ async function loadRemoteChats(){
   supabaseClient.from("chat_members").select("chat_id,user_id,member_role").in("chat_id",ids)
  ]);
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
- const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{}});byChat.set(r.chat_id,a)}
+ const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{},remote:true});byChat.set(r.chat_id,a)}
  const messageIds=(msgRows||[]).map(m=>m.id);
  if(messageIds.length){
   const {data:reactionRows,error:reactionError}=await supabaseClient.from("message_reactions").select("message_id,user_id,emoji").in("message_id",messageIds);
