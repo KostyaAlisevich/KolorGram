@@ -178,17 +178,9 @@ function logAction(action, details=""){
   db.audit.unshift({id:uid(),actor:me?.username||"system",action,details,at:Date.now()});
   db.audit=db.audit.slice(0,300); save();
 }
-async function ensureCreatorAccount(){
-  // Безопасность: больше не создаём публичный аккаунт создателя
-  // с заранее известным паролем. Роль создателя назначается вручную
-  // доверенным владельцем проекта через защищённую базу данных.
-  const owner=db.users.find(u=>u.role==="creator"&&u.verified===true);
-  db.creatorUserId=owner?.id||null;
-  save();
-}
+
 function roleLabel(user){return ROLE_NAMES[roleOf(user)]||"Пользователь"}
 function canManageRoles(){return hasRole("creator","deputy")}
-function staffSupportId(){return db.users.find(u=>u.systemKey==="support")?.id}
 function ticketChats(){return db.chats.filter(c=>c.supportChat&&c.supportTicket)}
 function renderAdminPanel(){
   if(!isStaff())return modal("Доступ запрещён","<p>Этот раздел доступен только сотрудникам KolorGram.</p>");
@@ -913,7 +905,6 @@ $("#modbody").addEventListener("click",async e=>{
    const {data:row,error}=await supabaseClient.from("messages").insert({chat_id:channel.id,sender_id:me.supabaseId,content:"📢 "+body,message_type:"text"}).select("id,chat_id,sender_id,content,message_type,created_at").single();if(error)return toast("Не удалось опубликовать: "+error.message);
    const msg={id:row.id,chat_id:row.chat_id,sender_id:row.sender_id,body:row.content,created_at:row.created_at,message_type:row.message_type,reactions:{},remote:true};channel.messages.push(msg);if(String(active?.id)===String(channel.id))drawMsg(msg);refreshChats();logAction("Опубликовано объявление",body.slice(0,100));toast("Объявление опубликовано");
  }
- if(e.target.id==="maintoggle"){toast("Глобальный режим обслуживания ещё не подключён к серверу")}
  if(e.target.id==="exportbackup"){
    const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="kolorgram-backup.json";a.click();URL.revokeObjectURL(url);logAction("Экспорт резервной копии");
  }
