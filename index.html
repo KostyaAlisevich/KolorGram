@@ -142,6 +142,34 @@ const $ = s => document.querySelector(s);
 const DB_KEY = "kolorgram_browser_v3";
 let mode = "login", me = null, chats = [], active = null, filter = "all", recorder = null, recordChunks = [];
 let db = {users:[], chats:[], stories:[], cloud:[], bots:[], audit:[], maintenance:false, nextUser:1, nextChat:1, nextMessage:1};
+// Регистрируем диагностику и вход сразу, до инициализации остальных модулей.
+window.addEventListener("error",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка страницы: "+(e.message||"неизвестная ошибка");});
+window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка подключения: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
+$("#authform").onsubmit=async e=>{
+ e.preventDefault();const f=new FormData(e.target),email=String(f.get("email")||"").trim().toLowerCase(),username=String(f.get("username")||"").trim().toLowerCase(),password=String(f.get("password")||"");
+  $("#autherr").textContent="Проверяем данные и подключаемся к KolorGram…";
+ const submit=e.target.querySelector("button.primary");submit.disabled=true;submit.textContent="Подключение...";
+ try{
+  if(!supabaseClient)throw Error("Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.");
+  if(!email || !password)throw Error("Введите электронную почту и пароль.");
+  if(mode==="register"){
+   if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error("Логин: от 3 до 24 символов, только латинские буквы, цифры и _.");
+   if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
+   const displayName=String(f.get("displayName")).trim()||username;
+   if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
+   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
+   if(error)throw error;
+   if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
+   else {$("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";}
+  }else{
+   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
+   me=await loadRemoteProfile(data.user);if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
+   localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";await start();
+  }
+ }catch(x){const message=x?.message||String(x)||"Неизвестная ошибка авторизации";$("#autherr").textContent="Не удалось войти: "+message;console.error("KolorGram auth error:",x);}
+ finally{submit.disabled=false;submit.textContent="Продолжить"}
+};
+
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid = () => "u" + Math.random().toString(36).slice(2,10);
 const save = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch(e) { toast("Не удалось сохранить данные: память браузера заполнена"); } };
@@ -633,34 +661,8 @@ async function remoteSetRole(userId,role){
  const updated=db.users.find(u=>u.supabaseId===userId);
  if(updated&&me?.supabaseId===userId){me.role=updated.role;}
 }
-$("#authform").onsubmit=async e=>{
- e.preventDefault();const f=new FormData(e.target),email=String(f.get("email")||"").trim().toLowerCase(),username=String(f.get("username")||"").trim().toLowerCase(),password=String(f.get("password")||"");
-  $("#autherr").textContent="Проверяем данные и подключаемся к KolorGram…";
- const submit=e.target.querySelector("button.primary");submit.disabled=true;submit.textContent="Подключение...";
- try{
-  if(!supabaseClient)throw Error("Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.");
-  if(!email || !password)throw Error("Введите электронную почту и пароль.");
-  if(mode==="register"){
-   if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error("Логин: от 3 до 24 символов, только латинские буквы, цифры и _.");
-   if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
-   const displayName=String(f.get("displayName")).trim()||username;
-   if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
-   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
-   if(error)throw error;
-   if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
-   else {$("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";}
-  }else{
-   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
-   me=await loadRemoteProfile(data.user);if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
-   localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";await start();
-  }
- }catch(x){const message=x?.message||String(x)||"Неизвестная ошибка авторизации";$("#autherr").textContent="Не удалось войти: "+message;console.error("KolorGram auth error:",x);}
- finally{submit.disabled=false;submit.textContent="Продолжить"}
-};
 async function boot(){
  load();setAuthMode("login");
-  window.addEventListener("error",e=>{const el=document.getElementById("autherr");if(el&&!document.getElementById("auth").classList.contains("hidden"))el.textContent="Ошибка страницы: "+(e.message||"неизвестная ошибка");});
-  window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("autherr");if(el&&!document.getElementById("auth").classList.contains("hidden"))el.textContent="Ошибка подключения: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
  if(!supabaseClient){$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";return}
  try{
   const {data,error}=await supabaseClient.auth.getSession();
