@@ -50,7 +50,7 @@ create policy kg_gifts_creator_manage on public.kg_gifts
 drop policy if exists kg_gift_transfers_read_visible on public.kg_gift_transfers;
 create policy kg_gift_transfers_read_visible on public.kg_gift_transfers
  for select to authenticated
- using(sender_id=auth.uid() or (recipient_id=auth.uid() and is_private=false));
+ using(sender_id=auth.uid() or recipient_id=auth.uid() or (is_private=false and exists(select 1 from public.profiles p where p.id=auth.uid() and p.role='creator')));
 
 revoke all on public.kg_gifts from anon,authenticated;
 grant select,insert,update on public.kg_gifts to authenticated;
