@@ -407,9 +407,15 @@ async function start(){
  
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
- $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());$("#myletter").textContent=(me.displayName||"K")[0].toUpperCase();
+ $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());renderMyAvatar();
  refreshChats();loadStories();
  if(window.kgStartupError){toast("Вы вошли в аккаунт, но данные пока не загрузились. Проверьте интернет и обновите страницу.");window.kgStartupError=null;}
+}
+function renderMyAvatar(){
+ const el=$("#myletter");if(!el)return;
+ const letter=(me?.displayName||me?.username||"K").trim().charAt(0).toUpperCase()||"K";
+ const avatar=safeHttpUrl(me?.avatarUrl||me?.avatar_url);
+ el.innerHTML=avatar?'<img src="'+esc(avatar)+'" alt="Моя аватарка" referrerpolicy="no-referrer" style="width:100%;height:100%;display:block;object-fit:cover;border-radius:inherit" onerror="this.parentElement.textContent=this.dataset.fallback||\'K\'" data-fallback="'+esc(letter)+'">':esc(letter);
 }
 function setAuthMode(next){mode=next;window.kgSwitchAuthMode(next);$("#email").placeholder="Электронная почта";}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setAuthMode(b.dataset.mode));
@@ -850,7 +856,7 @@ $("#modbody").addEventListener("click",async e=>{
    catch(uploadError){console.error("KolorGram profile image upload failed",uploadError);return toast("Не удалось загрузить изображение: "+(uploadError.name?uploadError.name+": ":"")+uploadError.message)}
    const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar,cover_url:cover,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
-   me.displayName=displayName;me.bio=bio;me.avatarUrl=avatar;me.coverUrl=cover;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");
+   me.displayName=displayName;me.bio=bio;me.avatarUrl=avatar;me.coverUrl=cover;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");renderMyAvatar();
    toast("Оформление профиля сохранено");await loadRemoteUsers();refreshChats();await openProfile(me.supabaseId);
   })();
  }
