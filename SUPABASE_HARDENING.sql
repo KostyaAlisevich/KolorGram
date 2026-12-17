@@ -429,8 +429,8 @@ begin
       else current_usage.minute_count + 1
     end,
     minute_started_at = case
-      when public.kg_ai_rate_limits.minute_started_at < now() - interval '1 minute' then now()
-      else public.kg_ai_rate_limits.minute_started_at
+      when current_usage.minute_started_at < now() - interval '1 minute' then now()
+      else current_usage.minute_started_at
     end,
     day_count = case
       when current_usage.day_started_at < current_date then 1
