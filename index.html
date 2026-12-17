@@ -230,6 +230,7 @@ async function loadRemoteChats(){
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
  const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{}});byChat.set(r.chat_id,a)}
  db.chats=(chatRows||[]).map(c=>({id:c.id,type:c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),messages:byChat.get(c.id)||[],remote:true}));
+ for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!/^https?:\\/\\//i.test(m.file_url)){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
 async function createRemoteChat(type,title,memberIds){
@@ -250,8 +251,11 @@ function subscribeRemote(){
  }).on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats).subscribe();
 }
 async function remoteSetRole(userId,role){
- const {error}=await supabaseClient.rpc("kolor_set_user_role",{target_user_id:userId,new_role:role});
- if(error)throw error;await loadRemoteUsers();
+ const {error}=await supabaseClient.rpc("kg_set_user_role",{p_target_user_id:userId,p_new_role:role});
+ if(error)throw error;
+ await loadRemoteUsers();
+ const updated=db.users.find(u=>u.supabaseId===userId);
+ if(updated&&me?.supabaseId===userId){me.role=updated.role;}
 }
 $("#authform").onsubmit=async e=>{
  e.preventDefault();const f=new FormData(e.target),email=String(f.get("email")).trim().toLowerCase(),username=String(f.get("username")).trim().toLowerCase(),password=String(f.get("password"));
@@ -292,17 +296,29 @@ function renderMessages(){if(!active)return;$("#messages").innerHTML="";active.m
 function drawMsg(m){
  const el=$("#messages");if(el.querySelector(`[data-id="${m.id}"]`))return;
  const own=m.sender_id===me.id,d=document.createElement("div");d.className="msg "+(own?"mine":"");d.dataset.id=m.id;
- d.innerHTML=`${!own?`<b>${esc((userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь"))}</b><br>`:""}<span>${esc(m.body||"")}</span>${m.fileData?`<p><a href="${m.fileData}" download="${esc(m.fileName||"file")}">${esc(m.fileName||"Открыть вложение")}</a></p>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
+ d.innerHTML=`${!own?`<b>${esc((userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь"))}</b><br>`:""}<span>${esc(m.body||"")}</span>${m.fileHref?`<p>${m.message_type==="voice"?`<audio controls preload="none" src="${m.fileHref}" style="max-width:240px"></audio>`:`<a href="${m.fileHref}" target="_blank" rel="noopener" download="${esc(m.fileName||"file")}">${esc(m.fileName||"Открыть вложение")}</a>`}</p>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
  el.append(d);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=()=>{m.reactions=m.reactions||{};m.reactions[b.dataset.react]=m.reactions[b.dataset.react]||[];const a=m.reactions[b.dataset.react],i=a.indexOf(me.id);if(i>=0)a.splice(i,1);else a.push(me.id);save();renderMessages()});el.scrollTop=el.scrollHeight;
 }
 async function sendMessage(body, fileData=null, fileName=""){
  if(!active)return;
- if(!active.remote){toast("Этот чат ещё не синхронизирован. Создайте новый общий чат.");return}
- const payload={chat_id:active.id,sender_id:me.supabaseId,content:body||"",message_type:fileData?"file":"text",file_url:null,file_name:fileName||null};
- if(fileData){toast("Загрузка вложений в Supabase Storage будет включена следующим этапом; текстовые сообщения уже синхронизируются.");return}
+ if(!active.remote){toast("Этот чат ещё не синхронизирован. Создайте общий чат.");return}
+ let filePath=null,kind="text";
+ if(fileData){
+  try{
+   const blob=await (await fetch(fileData)).blob();
+   const safeName=String(fileName||"attachment").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"attachment";
+   filePath=active.id+"/"+crypto.randomUUID()+"-"+safeName;
+   const {error:uploadError}=await supabaseClient.storage.from("attachments").upload(filePath,blob,{contentType:blob.type||"application/octet-stream",upsert:false});
+   if(uploadError)throw uploadError;
+   kind=/^voice\\./i.test(fileName)?"voice":"file";
+  }catch(err){toast("Не удалось загрузить файл: "+err.message);return}
+ }
+ const payload={chat_id:active.id,sender_id:me.supabaseId,content:body||"",message_type:kind,file_url:filePath,file_name:fileName||null};
  const {data,error}=await supabaseClient.from("messages").insert(payload).select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at").single();
- if(error){toast("Не удалось отправить сообщение: "+error.message);return}
- const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,reactions:{}};active.messages.push(m);drawMsg(m);refreshChats();
+ if(error){if(filePath)await supabaseClient.storage.from("attachments").remove([filePath]);toast("Не удалось отправить сообщение: "+error.message);return}
+ const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,file_url:data.file_url,fileName:data.file_name,message_type:data.message_type,reactions:{}};
+ if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}
+ active.messages.push(m);drawMsg(m);refreshChats();
 }
 $("#send").onsubmit=async e=>{e.preventDefault();const body=$("#body").value.trim();if(!body||!active)return;await sendMessage(body);$("#body").value=""};
 $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#send").requestSubmit()}};
@@ -359,7 +375,7 @@ $("#modbody").addEventListener("click",e=>{
 
  if(e.target.id==="makegroup"){const t=prompt("Название группы");if(!t)return;createRemoteChat("group",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать группу: "+err.message))}
  if(e.target.id==="makechannel"){const t=prompt("Название канала");if(!t)return;createRemoteChat("channel",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать канал: "+err.message))}
- if(e.target.id==="newdirect"){const q=prompt("Введите логин пользователя, зарегистрированного в этом браузере");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.id!==me.id);if(!peer){toast("Пользователь не найден на этом устройстве");return}let c=visibleChats().find(x=>x.type==="direct"&&x.members.includes(peer.id));if(!c)c=createChat("direct","",[me.id,peer.id]);$("#modal").classList.add("hidden");refreshChats();openChat(c.id)}
+ if(e.target.id==="newdirect"){const q=prompt("Введите логин пользователя KolorGram");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.supabaseId&&x.supabaseId!==me.supabaseId);if(!peer){toast("Пользователь не найден. Попробуйте обновить список пользователей.");return}const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(peer.supabaseId));$("#modal").classList.add("hidden");if(existing){refreshChats();openChat(existing.id)}else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast("Не удалось создать чат: "+err.message))}
  if(e.target.id==="discover"){const publicChats=db.chats.filter(c=>c.type==="channel");$("#modbody").innerHTML=publicChats.map(c=>`<p>${esc(c.title)} ${c.members.includes(me.id)?"(вы подписаны)":`<button data-join="${c.id}">Подписаться</button>`}</p>`).join("")||"Каналов пока нет"}
  if(e.target.dataset.join){const c=db.chats.find(x=>String(x.id)===e.target.dataset.join);if(c&&!c.members.includes(me.id))c.members.push(me.id);save();refreshChats();toast("Вы подписались на канал")}
  if(e.target.id==="saveprofile"){
