@@ -600,22 +600,35 @@ $("#modbody").addEventListener("click",e=>{
  if(e.target.id==="wall-save-profile"){
   (async()=>{
    const avatarFile=$("#wall-avatar-file").files[0],coverFile=$("#wall-cover-file").files[0],status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
+   // Read Android gallery files immediately, before any network request/await.
+   let avatarBlob=null,coverBlob=null;
+   try{
+    if(avatarFile){
+     if(!["image/jpeg","image/png","image/webp"].includes(avatarFile.type))throw Error("Выбери JPG, PNG или WEBP.");
+     if(avatarFile.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
+     avatarBlob=new Blob([await avatarFile.arrayBuffer()],{type:avatarFile.type});
+    }
+    if(coverFile){
+     if(!["image/jpeg","image/png","image/webp"].includes(coverFile.type))throw Error("Выбери JPG, PNG или WEBP.");
+     if(coverFile.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
+     coverBlob=new Blob([await coverFile.arrayBuffer()],{type:coverFile.type});
+    }
+   }catch(readError){
+    console.error("KolorGram gallery file read failed",readError);
+    return toast("Не удалось прочитать файл: "+(readError.name?readError.name+": ":"")+readError.message+". Выбери фото заново и сразу нажми «Сохранить».");
+   }
    const currentProfile=await supabaseClient.from("profiles").select("avatar_url,cover_url").eq("id",me.supabaseId).single();
    if(currentProfile.error)return toast("Не удалось прочитать профиль: "+currentProfile.error.message);
-   async function uploadProfileImage(file,kind){
-    if(!file)return null;
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Выбери JPG, PNG или WEBP.");
-    if(file.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
+   async function uploadProfileImage(file,imageBlob,kind){
+    if(!file||!imageBlob)return null;
     const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
     const path=me.supabaseId+"/"+kind+"-"+Date.now()+"."+ext;
-    // Convert gallery File to Blob for more reliable mobile browser uploads.
-    const imageBlob=new Blob([await file.arrayBuffer()],{type:file.type});
     const {error}=await supabaseClient.storage.from("profile-media").upload(path,imageBlob,{contentType:file.type,upsert:true});
     if(error)throw error;
     return supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
    }
    let avatar=currentProfile.data.avatar_url||null,cover=currentProfile.data.cover_url||null;
-   try{if(avatarFile)avatar=await uploadProfileImage(avatarFile,"avatar");if(coverFile)cover=await uploadProfileImage(coverFile,"cover");}
+   try{if(avatarFile)avatar=await uploadProfileImage(avatarFile,avatarBlob,"avatar");if(coverFile)cover=await uploadProfileImage(coverFile,coverBlob,"cover");}
    catch(uploadError){console.error("KolorGram profile image upload failed",uploadError);return toast("Не удалось загрузить изображение: "+(uploadError.name?uploadError.name+": ":"")+uploadError.message)}
    const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar,cover_url:cover,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
