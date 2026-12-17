@@ -68,6 +68,13 @@ module.exports = async function handler(req, res) {
     res.setHeader("X-KolorGram-User", user.id);
     return res.status(200).json({ reply: String(reply).slice(0, 12000) });
   } catch (error) {
-    return res.status(500).json({ error: "Ошибка Kolor AI. Попробуйте ещё раз." });
+    // Keep the technical cause in Vercel Function Logs; never log auth tokens or API keys.
+    console.error("[Kolor AI] Server error:", error && error.message ? error.message : error);
+    const detail = error && typeof error.message === "string" ? error.message.slice(0, 240) : "";
+    return res.status(500).json({
+      error: detail
+        ? "Ошибка сервера Kolor AI: " + detail
+        : "Ошибка сервера Kolor AI. Откройте Vercel → Logs, чтобы увидеть причину."
+    });
   }
 };
