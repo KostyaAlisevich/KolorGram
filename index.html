@@ -855,6 +855,15 @@ $("#modbody").addEventListener("click",async e=>{
    }).catch(err=>{toast(err.message);e.target.disabled=false});
  }
  if(e.target.dataset.supportOpen){await loadSupportChats();const target=db.chats.find(c=>c.supportChat&&String(c.supportTicket?.id)===String(e.target.dataset.supportOpen));if(target){$("#modal").classList.add("hidden");chats=visibleChats();openChat(target.id)}else openSupportThread(e.target.dataset.supportOpen)}
+ if(e.target.id==="coin-issue"){
+   if(!hasRole("creator","deputy"))return toast("Недостаточно прав");
+   const target=$("#coin-target")?.value,amount=Number($("#coin-amount")?.value),reason=$("#coin-reason")?.value.trim()||"Начисление от администрации";
+   if(!target||!Number.isSafeInteger(amount)||amount<1||amount>1000000)return toast("Укажите количество от 1 до 1 000 000");
+   e.target.disabled=true;
+   const {error}=await supabaseClient.rpc("kg_issue_coins",{p_target_user_id:target,p_amount:amount,p_reason:reason});
+   if(error){toast("Не удалось начислить коины: "+error.message);e.target.disabled=false;return}
+   toast("Коины начислены");await openCoinShop();
+ }
  if(e.target.id==="support-close-ticket"){
    if(!isStaff())return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
@@ -1061,7 +1070,19 @@ async function askKolorAI(){
  }catch(err){pending.remove();throw err}
  finally{button.disabled=false;button.textContent="Отправить";input.focus()}
 }
+async function openCoinShop(){
+ if(!me?.supabaseId)return toast("Войдите в аккаунт");
+ const {data:bal,error}=await supabaseClient.from("kg_coin_balances").select("balance").eq("user_id",me.supabaseId).maybeSingle();
+ if(error)return toast("Магазин не настроен. Выполните SUPABASE_COINS_AND_SUPPORT_CLOSE.sql: "+error.message);
+ const {data:rows,error:histErr}=await supabaseClient.from("kg_coin_ledger").select("id,amount,reason,created_at").eq("user_id",me.supabaseId).order("created_at",{ascending:false}).limit(20);
+ if(histErr)return toast("Не удалось загрузить историю: "+histErr.message);
+ const history=(rows||[]).map(x=>'<div class="admin-row"><b>'+(x.amount>0?"+":"")+x.amount+' 🪙</b><p>'+esc(x.reason||"Операция")+'</p><small>'+new Date(x.created_at).toLocaleString()+'</small></div>').join("")||"<p>Операций пока нет.</p>";
+ const users=db.users.filter(u=>u.supabaseId);
+ const issue=hasRole("creator","deputy")?'<hr><h3>Выдать коины</h3><select id="coin-target">'+users.map(u=>'<option value="'+esc(u.supabaseId)+'">@'+esc(u.username)+' — '+esc(u.displayName||u.username)+'</option>').join("")+'</select><input id="coin-amount" type="number" min="1" max="1000000" step="1" placeholder="Количество коинов"><input id="coin-reason" maxlength="160" placeholder="Причина начисления"><button id="coin-issue">Начислить коины</button>':"";
+ modal("Магазин KolorGram",'<div class="admin-row"><small>ВАШ БАЛАНС</small><h2>'+Number(bal?.balance||0).toLocaleString("ru-RU")+' 🪙</h2></div><p style="color:#b9abc8;font-size:12px">Коины начисляются создателем или заместителем создателя.</p><h3>История операций</h3>'+history+issue);
+}
 function panels(which){
+ if(which==="shop"){openCoinShop();return}
  if(which==="ai"){kolorAIHistory=[];modal("Kolor AI",`<div id="ai-log" style="display:flex;flex-direction:column;gap:9px;max-height:48dvh;overflow:auto;padding:4px 0"><p style="color:#aa9db8;font-size:12px">Привет! Я Kolor AI. Задай вопрос — отвечу прямо здесь.</p></div><textarea id="aiprompt" maxlength="4000" placeholder="Напишите сообщение..."></textarea><button id="askai">Отправить</button><p id="aianswer" style="font-size:12px;color:#ffb4c4"></p>`);}
  if(which==="theme")modal("Темы",`<select id="theme"><option value="violet">Фиолетовая</option><option value="midnight">Ночная</option><option value="ocean">Океан</option><option value="rose">Розовая</option></select><button id="savetheme">Применить</button>`);
 }
