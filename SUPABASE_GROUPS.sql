@@ -31,6 +31,7 @@ returns void language plpgsql security definer set search_path=pg_catalog, publi
 as $$
 declare v_actor_role text; v_target_role text;
 begin
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   if not exists(select 1 from public.chats c where c.id=p_chat_id and c.type='group') then raise exception 'Это не групповой чат'; end if;
   select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
   if coalesce(v_actor_role,'') <> 'owner' then raise exception 'Назначать и снимать администраторов может только владелец группы'; end if;
