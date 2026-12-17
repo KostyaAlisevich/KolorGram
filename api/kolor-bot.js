@@ -16,9 +16,9 @@ module.exports = async function handler(req, res) {
 
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
-  const groqKey = process.env.OPENAI_API_KEY;
+  const groqKey = process.env.GROQ_API_KEY;
   if (!supabaseUrl || !supabaseKey || !groqKey) {
-    return res.status(503).json({ error: "Сервер не настроен: добавьте OPENAI_API_KEY, SUPABASE_URL и SUPABASE_ANON_KEY в Vercel." });
+    return res.status(503).json({ error: "Сервер не настроен: добавьте GROQ_API_KEY, SUPABASE_URL и SUPABASE_ANON_KEY в Vercel." });
   }
 
   try {
@@ -39,7 +39,7 @@ module.exports = async function handler(req, res) {
 
     const aiResponse = await fetch(GROQ_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + openaiKey },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + groqKey },
       body: JSON.stringify({
         model: "llama-3.3-70b-versatile",
         messages: [
