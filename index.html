@@ -239,12 +239,12 @@ async function sendSupportChatMessage(body){
  const message=String(body||"").trim();if(!message||!me?.supabaseId)return;const chat=active;
  try{
   if(!chat.supportTicket){
-   const {data,error}=await supabaseClient.from("support_tickets").insert({user_id:me.supabaseId,subject:"Обращение из чата KolorGram",message,status:"open"}).select("*").single();
+   const {data,error}=await supabaseClient.rpc("kg_create_support_ticket",{p_subject:"Обращение из чата KolorGram",p_message:message});
    if(error)throw error;
-   chat.supportTicket=data;
+   await loadSupportChats();
   }else{
    if(chat.supportTicket.status==="closed"){toast("Это обращение закрыто. Создайте новое через поддержку.");return}
-   const {error}=await supabaseClient.from("support_replies").insert({ticket_id:chat.supportTicket.id,sender_id:me.supabaseId,message});
+   const {error}=await supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:chat.supportTicket.id,p_message:message});
    if(error)throw error;
   }
   await loadSupportChats();chats=visibleChats();
@@ -804,7 +804,7 @@ $("#modbody").addEventListener("click",async e=>{
    const subject=$("#support-subject").value.trim(),message=$("#support-message").value.trim();
    if(!subject||!message)return toast("Заполните тему и описание");
    e.target.disabled=true;
-   supabaseClient.from("support_tickets").insert({user_id:me.supabaseId,subject,message,status:"open"}).then(async({error})=>{
+   supabaseClient.rpc("kg_create_support_ticket",{p_subject:subject,p_message:message}).then(async({error})=>{
      if(error){toast("Не удалось отправить обращение: "+error.message);e.target.disabled=false;return}
      toast("Обращение отправлено");await loadSupportCenter(false);
    }).catch(err=>{toast(err.message);e.target.disabled=false});
@@ -814,7 +814,7 @@ $("#modbody").addEventListener("click",async e=>{
    const ticketId=e.target.dataset.ticketId,message=$("#support-reply").value.trim();
    if(!message)return toast("Введите ответ");
    e.target.disabled=true;
-   supabaseClient.from("support_replies").insert({ticket_id:ticketId,sender_id:me.supabaseId,message}).then(async({error})=>{
+   supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:ticketId,p_message:message}).then(async({error})=>{
      if(error){toast("Не удалось отправить ответ: "+error.message);e.target.disabled=false;return}
      toast("Ответ отправлен");await openSupportThread(ticketId);
    }).catch(err=>{toast(err.message);e.target.disabled=false});
