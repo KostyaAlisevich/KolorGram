@@ -515,3 +515,197 @@ begin
 exception when insufficient_privilege then
   raise notice 'Enable Supabase Realtime for KolorGram tables in the dashboard.';
 end $$;
+
+
+-- Restrictive guards ensure older permissive policies cannot broaden access.
+drop policy if exists kg_guard_chats_select on public.chats;
+create policy kg_guard_chats_select
+on public.chats as restrictive for select to authenticated
+using (
+  created_by = auth.uid()
+  or (type = 'channel' and is_public = true)
+  or public.kg_is_chat_member(id)
+);
+
+drop policy if exists kg_guard_chats_insert on public.chats;
+create policy kg_guard_chats_insert
+on public.chats as restrictive for insert to authenticated
+with check (created_by = auth.uid());
+
+drop policy if exists kg_guard_chat_members_select on public.chat_members;
+create policy kg_guard_chat_members_select
+on public.chat_members as restrictive for select to authenticated
+using (user_id = auth.uid() or public.kg_is_chat_member(chat_id));
+
+drop policy if exists kg_guard_chat_members_insert on public.chat_members;
+create policy kg_guard_chat_members_insert
+on public.chat_members as restrictive for insert to authenticated
+with check (
+  user_id = auth.uid()
+  or exists (select 1 from public.chats c where c.id = chat_id and c.created_by = auth.uid())
+);
+
+drop policy if exists kg_guard_messages_select on public.messages;
+create policy kg_guard_messages_select
+on public.messages as restrictive for select to authenticated
+using (public.kg_is_chat_member(chat_id));
+
+drop policy if exists kg_guard_messages_insert on public.messages;
+create policy kg_guard_messages_insert
+on public.messages as restrictive for insert to authenticated
+with check (sender_id = auth.uid() and public.kg_is_chat_member(chat_id));
+
+drop policy if exists kg_guard_messages_update on public.messages;
+create policy kg_guard_messages_update
+on public.messages as restrictive for update to authenticated
+using (sender_id = auth.uid() and public.kg_is_chat_member(chat_id))
+with check (sender_id = auth.uid() and public.kg_is_chat_member(chat_id));
+
+drop policy if exists kg_guard_messages_delete on public.messages;
+create policy kg_guard_messages_delete
+on public.messages as restrictive for delete to authenticated
+using (sender_id = auth.uid() and public.kg_is_chat_member(chat_id));
+
+drop policy if exists kg_guard_message_reads_select on public.message_reads;
+create policy kg_guard_message_reads_select
+on public.message_reads as restrictive for select to authenticated
+using (
+  user_id = auth.uid()
+  or exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
+);
+
+drop policy if exists kg_guard_message_reads_write on public.message_reads;
+create policy kg_guard_message_reads_write
+on public.message_reads as restrictive for all to authenticated
+using (user_id = auth.uid())
+with check (
+  user_id = auth.uid()
+  and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
+);
+
+drop policy if exists kg_guard_message_reactions_select on public.message_reactions;
+create policy kg_guard_message_reactions_select
+on public.message_reactions as restrictive for select to authenticated
+using (
+  user_id = auth.uid()
+  or exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
+);
+
+drop policy if exists kg_guard_message_reactions_write on public.message_reactions;
+create policy kg_guard_message_reactions_write
+on public.message_reactions as restrictive for all to authenticated
+using (user_id = auth.uid())
+with check (
+  user_id = auth.uid()
+  and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id))
+);
+
+drop policy if exists kg_guard_attachments_read on storage.objects;
+create policy kg_guard_attachments_read
+on storage.objects as restrictive for select to authenticated
+using (
+  bucket_id <> 'attachments'
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+);
+
+drop policy if exists kg_guard_attachments_insert on storage.objects;
+create policy kg_guard_attachments_insert
+on storage.objects as restrictive for insert to authenticated
+with check (
+  bucket_id <> 'attachments'
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+);
+
+drop policy if exists kg_guard_attachments_update on storage.objects;
+create policy kg_guard_attachments_update
+on storage.objects as restrictive for update to authenticated
+using (
+  bucket_id <> 'attachments'
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+)
+with check (
+  bucket_id <> 'attachments'
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+);
+
+drop policy if exists kg_guard_attachments_delete on storage.objects;
+create policy kg_guard_attachments_delete
+on storage.objects as restrictive for delete to authenticated
+using (
+  bucket_id <> 'attachments'
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+);
+
+drop policy if exists kg_guard_calls_select on public.calls;
+create policy kg_guard_calls_select
+on public.calls as restrictive for select to authenticated
+using (caller_id = auth.uid() or receiver_id = auth.uid());
+
+drop policy if exists kg_guard_calls_insert on public.calls;
+create policy kg_guard_calls_insert
+on public.calls as restrictive for insert to authenticated
+with check (caller_id = auth.uid());
+
+drop policy if exists kg_guard_calls_update on public.calls;
+create policy kg_guard_calls_update
+on public.calls as restrictive for update to authenticated
+using (caller_id = auth.uid() or receiver_id = auth.uid())
+with check (caller_id = auth.uid() or receiver_id = auth.uid());
+
+drop policy if exists kg_guard_call_signals_select on public.call_signals;
+create policy kg_guard_call_signals_select
+on public.call_signals as restrictive for select to authenticated
+using (
+  exists (select 1 from public.calls c where c.id = call_id and (c.caller_id = auth.uid() or c.receiver_id = auth.uid()))
+);
+
+drop policy if exists kg_guard_call_signals_insert on public.call_signals;
+create policy kg_guard_call_signals_insert
+on public.call_signals as restrictive for insert to authenticated
+with check (
+  sender_id = auth.uid()
+  and exists (
+    select 1 from public.calls c
+    where c.id = call_id
+      and ((c.caller_id = auth.uid() and c.receiver_id = call_signals.receiver_id)
+        or (c.receiver_id = auth.uid() and c.caller_id = call_signals.receiver_id))
+  )
+);
+
+drop policy if exists kg_guard_support_tickets_select on public.support_tickets;
+create policy kg_guard_support_tickets_select
+on public.support_tickets as restrictive for select to authenticated
+using (user_id = auth.uid() or public.kg_is_staff());
+
+drop policy if exists kg_guard_support_replies_select on public.support_replies;
+create policy kg_guard_support_replies_select
+on public.support_replies as restrictive for select to authenticated
+using (
+  public.kg_is_staff()
+  or exists (select 1 from public.support_tickets t where t.id = ticket_id and t.user_id = auth.uid())
+);
+
+drop policy if exists kg_guard_moderation_warnings_select on public.kg_moderation_warnings;
+create policy kg_guard_moderation_warnings_select
+on public.kg_moderation_warnings as restrictive for select to authenticated
+using (public.kg_is_staff());
+
+-- Prevent either call participant from rewriting the identity of the other participant.
+create or replace function public.kg_protect_call_participants()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $$
+begin
+  if new.caller_id is distinct from old.caller_id
+     or new.receiver_id is distinct from old.receiver_id then
+    raise exception 'Нельзя изменять участников существующего звонка';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists kg_protect_call_participants on public.calls;
+create trigger kg_protect_call_participants
+before update on public.calls
+for each row execute function public.kg_protect_call_participants();
