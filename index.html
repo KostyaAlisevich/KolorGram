@@ -302,7 +302,7 @@ async function setupAudioPeer(){
  const pc=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}]});
  activeCall.pc=pc;
  stream.getTracks().forEach(track=>pc.addTrack(track,stream));
- pc.onicecandidate=event=>{if(event.candidate)sendCallSignal("ice_candidate",event.candidate.toJSON()).catch(err=>toast("Ошибка передачи аудио-сигнала: "+err.message))};
+ pc.onicecandidate=event=>{if(event.candidate)sendCallSignal("ice-candidate",event.candidate.toJSON()).catch(err=>toast("Ошибка передачи аудио-сигнала: "+err.message))};
  pc.ontrack=event=>{
   let audio=$("#call-audio");
   if(!audio){audio=document.createElement("audio");audio.id="call-audio";audio.autoplay=true;audio.playsInline=true;audio.style.display="none";$("#modbody").append(audio)}
@@ -354,7 +354,7 @@ async function handleCallSignal(signal){
    await activeCall.pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
    for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
    if($("#call-status"))$("#call-status").textContent="Подключение…";
-  }else if(signal.signal_type==="ice_candidate"&&signal.payload){
+  }else if(signal.signal_type==="ice-candidate"&&signal.payload){
    if(!activeCall.pc||!activeCall.pc.remoteDescription){activeCall.pendingIce=activeCall.pendingIce||[];activeCall.pendingIce.push(signal.payload)}else await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
   }
  }catch(err){toast("Ошибка соединения: "+err.message)}
