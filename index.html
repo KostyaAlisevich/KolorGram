@@ -506,7 +506,7 @@ function drawMsg(m){
     const already=(m.reactions?.[emoji]||[]).includes(me.supabaseId);
     const request=already?supabaseClient.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.supabaseId).eq("emoji",emoji):supabaseClient.from("message_reactions").upsert({message_id:m.id,user_id:me.supabaseId,emoji},{onConflict:"message_id,user_id,emoji"});
     const {error}=await request;if(error){toast("Не удалось сохранить реакцию: "+error.message);return}
-    await loadRemoteChats();if(active)renderMessages();
+    updateMessageReactions(m.id,me.supabaseId,emoji,!already);
    }else{m.reactions=m.reactions||{};m.reactions[emoji]=m.reactions[emoji]||[];const a=m.reactions[emoji],i=a.indexOf(me.id);if(i>=0)a.splice(i,1);else a.push(me.id);save();renderMessages()}
   });el.scrollTop=el.scrollHeight;
 }
