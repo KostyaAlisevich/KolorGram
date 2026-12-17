@@ -598,11 +598,12 @@ $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Соз�
 $("#modbody").addEventListener("click",e=>{
  if(e.target.id==="wall-save-profile"){
   (async()=>{
-   const avatar=safeHttpUrl($("#wall-avatar-url").value.trim()),cover=safeHttpUrl($("#wall-cover-url").value.trim()),status=$("#wall-status").value.trim(),accent=$("#wall-accent").value;
+   const avatar=safeHttpUrl($("#wall-avatar-url").value.trim()),cover=safeHttpUrl($("#wall-cover-url").value.trim()),status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
    if($("#wall-avatar-url").value.trim()&&!avatar)return toast("Укажите корректную ссылку на аватар (http/https)");
    if($("#wall-cover-url").value.trim()&&!cover)return toast("Укажите корректную ссылку на обложку (http/https)");
-   const {error}=await supabaseClient.from("profiles").update({avatar_url:avatar||null,cover_url:cover||null,status,accent_color:accent}).eq("id",me.supabaseId);
+   const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar||null,cover_url:cover||null,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
+   me.displayName=displayName;me.bio=bio;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");
    toast("Оформление профиля сохранено");await openProfile(me.supabaseId);
   })();
  }
@@ -778,7 +779,7 @@ async function openProfile(targetId=me?.supabaseId){
    (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
    '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
    (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button>':'')+
-   (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><div class="wall-grid"><input id="wall-avatar-url" placeholder="Ссылка на аватар" value="'+esc(p.avatar_url||"")+'"><input id="wall-cover-url" placeholder="Ссылка на обложку" value="'+esc(p.cover_url||"")+'"><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><button id="wall-save-profile">Сохранить оформление</button></details>'+
+   (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><div class="wall-grid"><input id="wall-avatar-url" placeholder="Ссылка на аватар" value="'+esc(p.avatar_url||"")+'"><input id="wall-cover-url" placeholder="Ссылка на обложку" value="'+esc(p.cover_url||"")+'"><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><button id="wall-save-profile">Сохранить оформление</button></details>'+
    '<div class="wall-editor"><b>Новая публикация</b><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button id="wall-post-submit">Опубликовать</button></div>':'')+
    '<h3 style="margin:18px 0 6px">Стена</h3><div id="wall-posts">'+postHtml+'</div></div>';
  }catch(err){$("#modbody").innerHTML='<div id="wall-profile"><p style="color:#ff9bad">Не удалось загрузить профиль или стену: '+esc(err.message)+'</p><p style="font-size:12px;color:#b8a9c8">Проверь, что выполнил SQL-файл SUPABASE_PROFILE_WALL.sql в Supabase SQL Editor.</p></div>'}
