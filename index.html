@@ -213,7 +213,7 @@ function showUsersAdmin(){
   const rows=db.users.filter(u=>!u.systemKey).map(u=>`
     <div class="admin-row"><b>${esc(u.displayName)}</b> @${esc(u.username)} ${u.verified?"✓":""}
     <br>Роль: <span class="rolepill">${esc(roleLabel(u))}</span> ${u.banned?" · <b style='color:#ff8da8'>Заблокирован</b>":""}
-    <br>${canManageRoles()?`<select data-role-user="${u.id}">${Object.entries(ROLE_NAMES).filter(([r])=>r!=="creator"||hasRole("creator")).map(([r,n])=>`<option value="${r}" ${roleOf(u)===r?"selected":""}>${n}</option>`).join("")}</select><button data-setrole="${u.id}">Выдать роль</button>`:""}
+    <br>${canManageRoles()?`<select data-role-user="${u.id}">${Object.entries(ROLE_NAMES).filter(([r])=>(r!=="creator"||hasRole("creator"))&&(r!=="deputy"||hasRole("creator"))).map(([r,n])=>`<option value="${r}" ${roleOf(u)===r?"selected":""}>${n}</option>`).join("")}</select><button data-setrole="${u.id}">Выдать роль</button>`:""}
     ${hasRole("creator","deputy","admin","senior_moderator")?`<button data-verify="${u.id}">${u.verified?"Снять галочку":"Подтвердить"}</button><button data-ban="${u.id}" class="${u.banned?"":"danger"}">${u.banned?"Разблокировать":"Заблокировать"}</button>`:""}
     </div>`).join("");
   modal("Пользователи и роли",rows||"<p>Пользователей пока нет.</p>");
@@ -279,18 +279,24 @@ async function openSupportThread(ticketId){
  modal("Обращение: "+(t.subject||"Поддержка"),`${html}<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button><button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
  $("#modbody").dataset.view="support";
 }
-function showModeration(){
-  if(!hasRole("creator","deputy","admin","senior_moderator","moderator"))return toast("Недостаточно прав");
-  const users=db.users.filter(u=>u.warns?.length);
-  modal("Модерация",`
-    <p>Выберите пользователя и причину предупреждения. Модераторские действия сохраняются в журнале.</p>
-    <select id="warnuser">${db.users.filter(u=>!u.systemKey).map(u=>`<option value="${u.id}">${esc(u.username)}</option>`).join("")}</select>
-    <input id="warnreason" placeholder="Причина предупреждения">
-    <button id="issuewarn">Выдать предупреждение</button>
-    <hr><p>Пользователи с предупреждениями: ${users.length}</p>
-    ${users.map(u=>`<div class="admin-row">@${esc(u.username)} — ${u.warns.length} предупреждений<br>${u.warns.slice(-3).map(w=>esc(w.reason)).join("<br>")}</div>`).join("")}
-  `);
+async function showModeration(){
+ if(!hasRole("creator","deputy","admin","senior_moderator","moderator"))return toast("Недостаточно прав");
+ const {data:warnings,error}=await supabaseClient.from("kg_moderation_warnings").select("id,target_user_id,moderator_id,reason,created_at").order("created_at",{ascending:false}).limit(100);
+ if(error)return toast("Не удалось загрузить предупреждения: "+error.message);
+ const users=db.users.filter(u=>u.supabaseId);
+ const rows=(warnings||[]).map(w=>{
+  const target=userById(w.target_user_id),moderator=userById(w.moderator_id);
+  return '<div class="admin-row"><b>@'+esc(target?.username||"пользователь")+'</b><p>'+esc(w.reason)+'</p><small>'+esc(moderator?.username||"модератор")+' · '+new Date(w.created_at).toLocaleString()+'</small></div>';
+ }).join("");
+ modal("Модерация",`
+  <p>Предупреждения сохраняются на сервере и видны сотрудникам KolorGram.</p>
+  <select id="warnuser">${users.map(u=>`<option value="${esc(u.supabaseId)}">@${esc(u.username)}</option>`).join("")}</select>
+  <input id="warnreason" maxlength="500" placeholder="Причина предупреждения">
+  <button id="issuewarn">Выдать предупреждение</button>
+  <hr><h3>Последние предупреждения</h3>${rows||"<p>Предупреждений пока нет.</p>"}
+ `);
 }
+
 function showCreatorTools(){
   if(!hasRole("creator","deputy"))return toast("Только создатель или заместитель может открыть инструменты");
   modal("Инструменты создателя",`
@@ -344,7 +350,7 @@ async function start(){
  try{await loadRemoteUsers();await loadRemoteChats();subscribeRemote()}catch(err){console.error("KolorGram startup:",err);throw new Error("Не удалось загрузить данные KolorGram: "+err.message)}
  ensureStarterChats(me);
  if(me?.supabaseId)await ensureRemoteStarterChats();
- if(db.maintenance && !isStaff()){$("#auth").classList.remove("hidden");$("#app").classList.add("hidden");$("#autherr").textContent="KolorGram временно находится на обслуживании. Попробуйте позже.";return}
+ 
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
  $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());$("#myletter").textContent=(me.displayName||"K")[0].toUpperCase();
@@ -855,10 +861,21 @@ $("#modbody").addEventListener("click",async e=>{
    toast("Нельзя менять локальные роли аккаунтов Supabase");
  }
  if(e.target.dataset.verify){
-   const u=userById(e.target.dataset.verify);if(u){u.verified=!u.verified;persistUser();logAction(u.verified?"Подтверждён профиль":"Снята отметка",u.username);showUsersAdmin()}
+   const u=userById(e.target.dataset.verify);if(u?.supabaseId){
+    const next=!u.verified;
+    const {error}=await supabaseClient.rpc("kolor_set_user_flags",{p_target_user_id:u.supabaseId,p_is_banned:!!u.banned,p_is_verified:next});
+    if(error)return toast("Не удалось изменить отметку: "+error.message);
+    await loadRemoteUsers();logAction(next?"Подтверждён профиль":"Снята отметка",u.username);showUsersAdmin();toast("Статус профиля обновлён на сервере");
+   }
  }
  if(e.target.dataset.ban){
-   const u=userById(e.target.dataset.ban);if(u){if(u.id===db.creatorUserId)return toast("Нельзя блокировать создателя");u.banned=!u.banned;persistUser();logAction(u.banned?"Пользователь заблокирован":"Пользователь разблокирован",u.username);showUsersAdmin()}
+   const u=userById(e.target.dataset.ban);if(u?.supabaseId){
+    if(u.role==="creator"&&!hasRole("creator"))return toast("Нельзя блокировать создателя");
+    const next=!u.banned;
+    const {error}=await supabaseClient.rpc("kolor_set_user_flags",{p_target_user_id:u.supabaseId,p_is_banned:next,p_is_verified:!!u.verified});
+    if(error)return toast("Не удалось изменить блокировку: "+error.message);
+    await loadRemoteUsers();logAction(next?"Пользователь заблокирован":"Блокировка снята",u.username);showUsersAdmin();toast(next?"Аккаунт заблокирован на сервере":"Блокировка снята на сервере");
+   }
  }
  if(e.target.dataset.ticket){
    const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticket);if(c){$("#modal").classList.add("hidden");if(!chats.some(x=>x.id===c.id))chats.push(c);openChat(c.id);toast("Вы отвечаете от имени KolorGram Поддержки")}
@@ -867,8 +884,11 @@ $("#modbody").addEventListener("click",async e=>{
    const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticketstatus);if(c){c.supportTicket.status=e.target.dataset.status;c.supportTicket.updatedAt=Date.now();save();logAction("Изменён статус обращения",String(c.id)+" → "+c.supportTicket.status);showTicketsAdmin()}
  }
  if(e.target.id==="issuewarn"){
-   const u=userById($("#warnuser").value),reason=$("#warnreason").value.trim();if(!u||!reason)return toast("Укажите пользователя и причину");
-   u.warns=u.warns||[];u.warns.push({reason,by:me.id,at:Date.now()});persistUser();logAction("Выдано предупреждение",u.username+": "+reason);showModeration();toast("Предупреждение выдано");
+   const targetId=$("#warnuser").value,reason=$("#warnreason").value.trim();if(!targetId||!reason)return toast("Укажите пользователя и причину");
+   e.target.disabled=true;
+   const {error}=await supabaseClient.rpc("kolor_issue_warning",{p_target_user_id:targetId,p_reason:reason});
+   if(error){e.target.disabled=false;return toast("Не удалось выдать предупреждение: "+error.message)}
+   logAction("Выдано предупреждение",targetId+": "+reason);toast("Предупреждение сохранено на сервере");await showModeration();
  }
  if(e.target.id==="broadcast"){
    const body=$("#broadcasttext").value.trim();if(!body)return toast("Введите текст объявления");
