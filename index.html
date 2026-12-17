@@ -403,7 +403,7 @@ async function loadRemoteChats(){
  const ids=[...new Set((members||[]).map(x=>x.chat_id))];
  if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();return}
  const [{data:chatRows,error:cErr},{data:msgRows,error:mErr},{data:allMembers,error:cmErr}]=await Promise.all([
-  supabaseClient.from("chats").select("id,title,type,created_by,created_at").in("id",ids).order("created_at"),
+  supabaseClient.from("chats").select("id,title,type,created_by,created_at,is_public,is_official").in("id",ids).order("created_at"),
   supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at"),
   supabaseClient.from("chat_members").select("chat_id,user_id,member_role").in("chat_id",ids)
  ]);
@@ -421,7 +421,7 @@ async function loadRemoteChats(){
   if(!reactionError)for(const reaction of (reactionRows||[])){const chatMessages=byChat.get((msgRows||[]).find(x=>String(x.id)===String(reaction.message_id))?.chat_id)||[];const msg=chatMessages.find(x=>String(x.id)===String(reaction.message_id));if(msg){msg.reactions[reaction.emoji]=msg.reactions[reaction.emoji]||[];msg.reactions[reaction.emoji].push(reaction.user_id)}}
   else console.warn("KolorGram reactions:",reactionError.message);
  }
- db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),memberRoles:Object.fromEntries((allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>[String(m.user_id),m.member_role])),messages:byChat.get(c.id)||[],remote:true}));
+ db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),memberRoles:Object.fromEntries((allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>[String(m.user_id),m.member_role])),messages:byChat.get(c.id)||[],isPublic:!!c.is_public,isOfficial:!!c.is_official,remote:true}));
  for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();await loadSupportChats();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
@@ -447,14 +447,14 @@ async function ensureRemoteStarterChats(){
   if(memberError){console.warn("Не удалось добавить участника стартового чата",memberError.message);continue}
   changed=true;
  }
- const {data:official,error:officialError}=await supabaseClient.from("chats").select("id").eq("type","channel").eq("title","KolorGram • Официальный канал").eq("is_public",true).limit(1).maybeSingle();
+ const {data:official,error:officialError}=await supabaseClient.from("chats").select("id").eq("type","channel").eq("title","KolorGram • Официальный канал").eq("is_public",true).eq("is_official",true).limit(1).maybeSingle();
  if(officialError)console.warn("Не удалось найти официальный канал:",officialError.message);
  else if(official){
   const {data:membership,error:membershipError}=await supabaseClient.from("chat_members").select("chat_id").eq("chat_id",official.id).eq("user_id",me.supabaseId).maybeSingle();
   if(membershipError)console.warn("Не удалось проверить подписку на официальный канал:",membershipError.message);
   else if(!membership){const {error:joinError}=await supabaseClient.from("chat_members").insert({chat_id:official.id,user_id:me.supabaseId,member_role:"member"});if(joinError)console.warn("Не удалось подписаться на официальный канал:",joinError.message);else changed=true;}
  }else if(hasRole("creator")){
-  const {data:created,error:createError}=await supabaseClient.from("chats").insert({type:"channel",title:"KolorGram • Официальный канал",created_by:me.supabaseId,is_public:true}).select("id").single();
+  const {data:created,error:createError}=await supabaseClient.from("chats").insert({type:"channel",title:"KolorGram • Официальный канал",created_by:me.supabaseId,is_public:true,is_official:true}).select("id").single();
   if(!createError){const {error:memberError}=await supabaseClient.from("chat_members").insert({chat_id:created.id,user_id:me.supabaseId,member_role:"owner"});if(!memberError)changed=true;else console.warn("Не удалось добавить владельца канала:",memberError.message);}
   else console.warn("Не удалось создать официальный канал:",createError.message);
  }
@@ -583,7 +583,7 @@ async function handleCallRow(payload){
  if(row.status==="ringing"&&row.receiver_id===me.supabaseId&&!seenIncomingCalls.has(row.id)){
   seenIncomingCalls.add(row.id);
   if(activeCall){await supabaseClient.from("calls").update({status:"missed",ended_at:new Date().toISOString()}).eq("id",row.id);return}
-  activeCall={id:row.id,peerId:row.caller_id,caller:false,pendingIce:[]};
+  activeCall={id:row.id,peerId:row.caller_id,caller:false,pendingIce:[],ringTimer:setTimeout(()=>{if(activeCall?.id===row.id&&!activeCall.connected)finishAudioCall("missed")},45000)};
   callPanel("Входящий аудиозвонок",`<p>Звонит: <b>${esc(callPeerName(row.caller_id))}</b></p><button id="call-accept">Принять</button><button id="call-reject">Отклонить</button>`);
  }
  if(activeCall?.id===row.id&&["rejected","ended","missed","cancelled","failed"].includes(row.status)){
@@ -609,6 +609,7 @@ async function acceptAudioCall(){
  if(!activeCall||activeCall.caller)return;
  try{
   const id=activeCall.id;
+  if(activeCall.ringTimer)clearTimeout(activeCall.ringTimer);activeCall.ringTimer=null;
   const {error:updateError}=await supabaseClient.from("calls").update({status:"accepted",answered_at:new Date().toISOString()}).eq("id",id);
   if(updateError)throw updateError;
   callPanel("Аудиозвонок",`<p>Разговор с <b>${esc(callPeerName(activeCall.peerId))}</b></p><p id="call-status">Подключение…</p><button id="call-end">Завершить звонок</button>`);
@@ -914,7 +915,7 @@ $("#modbody").addEventListener("click",async e=>{
  }
  if(e.target.id==="broadcast"){
    const body=$("#broadcasttext").value.trim();if(!body)return toast("Введите текст объявления");
-   const channel=db.chats.find(c=>c.type==="channel"&&c.title==="KolorGram • Официальный канал"&&["owner","admin"].includes(c.memberRoles?.[String(me.supabaseId)]));if(!channel)return toast("У вас нет прав публикации в официальном канале.");
+   const channel=db.chats.find(c=>c.type==="channel"&&c.isOfficial&&["owner","admin"].includes(c.memberRoles?.[String(me.supabaseId)]));if(!channel)return toast("У вас нет прав публикации в официальном канале.");
    const {data:row,error}=await supabaseClient.from("messages").insert({chat_id:channel.id,sender_id:me.supabaseId,content:"📢 "+body,message_type:"text"}).select("id,chat_id,sender_id,content,message_type,created_at").single();if(error)return toast("Не удалось опубликовать: "+error.message);
    const msg={id:row.id,chat_id:row.chat_id,sender_id:row.sender_id,body:row.content,created_at:row.created_at,message_type:row.message_type,reactions:{},remote:true};channel.messages.push(msg);if(String(active?.id)===String(channel.id))drawMsg(msg);refreshChats();logAction("Опубликовано объявление",body.slice(0,100));toast("Объявление опубликовано");
  }
