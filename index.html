@@ -205,6 +205,7 @@ function ensureStarterChats(user){
 async function start(){
  try{await loadRemoteUsers();await loadRemoteChats();subscribeRemote()}catch(err){toast("Не удалось загрузить общие чаты: "+err.message)}
  ensureStarterChats(me);
+ if(me?.supabaseId)await ensureRemoteStarterChats();
  if(db.maintenance && !isStaff()){$("#auth").classList.remove("hidden");$("#app").classList.add("hidden");$("#autherr").textContent="KolorGram временно находится на обслуживании. Попробуйте позже.";return}
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
@@ -259,6 +260,12 @@ async function loadRemoteChats(){
  ]);
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
  const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{}});byChat.set(r.chat_id,a)}
+ const messageIds=(msgRows||[]).map(m=>m.id);
+ if(messageIds.length){
+  const {data:reactionRows,error:reactionError}=await supabaseClient.from("message_reactions").select("message_id,user_id,emoji").in("message_id",messageIds);
+  if(!reactionError)for(const reaction of (reactionRows||[])){const chatMessages=byChat.get((msgRows||[]).find(x=>String(x.id)===String(reaction.message_id))?.chat_id)||[];const msg=chatMessages.find(x=>String(x.id)===String(reaction.message_id));if(msg){msg.reactions[reaction.emoji]=msg.reactions[reaction.emoji]||[];msg.reactions[reaction.emoji].push(reaction.user_id)}}
+  else console.warn("KolorGram reactions:",reactionError.message);
+ }
  db.chats=(chatRows||[]).map(c=>({id:c.id,type:c.type==="private"?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),messages:byChat.get(c.id)||[],remote:true}));
  for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
@@ -273,6 +280,20 @@ async function createRemoteChat(type,title,memberIds){
  if(memberError)throw memberError;
  await loadRemoteChats();openChat(chat.id);return chat;
 }
+async function ensureRemoteStarterChats(){
+ if(!me?.supabaseId)return;
+ const starters=[{type:"group",title:"Поддержка KolorGram"},{type:"group",title:"Kolor Bot"},{type:"channel",title:"KolorGram • Официальный канал"}];
+ let changed=false;
+ for(const item of starters){
+  if(db.chats.some(c=>c.type===item.type&&c.title===item.title&&c.members.includes(me.supabaseId)))continue;
+  const {data:chat,error}=await supabaseClient.from("chats").insert({type:item.type,title:item.title,created_by:me.supabaseId}).select("id").single();
+  if(error){console.warn("Не удалось создать стартовый чат",item.title,error.message);continue}
+  const {error:memberError}=await supabaseClient.from("chat_members").insert({chat_id:chat.id,user_id:me.supabaseId,member_role:"owner"});
+  if(memberError){console.warn("Не удалось добавить участника стартового чата",memberError.message);continue}
+  changed=true;
+ }
+ if(changed)await loadRemoteChats();
+}
 function subscribeRemote(){
  if(remoteChannel)supabaseClient.removeChannel(remoteChannel);
  remoteChannel=supabaseClient.channel("kolorgram-user-"+me.supabaseId)
@@ -281,6 +302,7 @@ function subscribeRemote(){
   if(!db.chats.some(c=>c.id===row.chat_id))return;
   await loadRemoteChats();
  })
+ .on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},async()=>{await loadRemoteChats()})
  .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats)
  .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
  .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
@@ -442,7 +464,15 @@ function drawMsg(m){
  const imageFile=/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(m.fileName||"");
  const attachment=m.fileHref?(m.message_type==="voice"?`<div class="voice-attachment"><span>🎙</span><div><b>Голосовое сообщение</b><audio controls preload="metadata" src="${esc(m.fileHref)}"></audio></div><a href="${esc(m.fileHref)}" download="${esc(m.fileName||"voice.webm")}" title="Скачать">↓</a></div>`:imageFile?`<div class="photo-attachment"><button type="button" class="photo-preview" aria-label="Открыть фото в KolorGram"><img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" loading="lazy"></button><a class="attachment-download" href="${esc(m.fileHref)}" download="${esc(m.fileName||"photo")}">↓ Скачать фото</a></div>`:`<a href="${esc(m.fileHref)}" target="_blank" rel="noopener" download="${esc(m.fileName||"file")}">📎 ${esc(m.fileName||"Скачать файл")}</a>`):"";
  d.innerHTML=`${!own?`<b>${esc((userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь"))}</b><br>`:""}${m.body&&m.message_type!=="voice"?`<span>${esc(m.body)}</span>`:""}${attachment?`<div class="message-attachment">${attachment}</div>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
- el.append(d);const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=()=>{m.reactions=m.reactions||{};m.reactions[b.dataset.react]=m.reactions[b.dataset.react]||[];const a=m.reactions[b.dataset.react],i=a.indexOf(me.id);if(i>=0)a.splice(i,1);else a.push(me.id);save();renderMessages()});el.scrollTop=el.scrollHeight;
+ el.append(d);const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=async()=>{
+   const emoji=b.dataset.react;
+   if(m.remote&&m.id&&me?.supabaseId){
+    const already=(m.reactions?.[emoji]||[]).includes(me.supabaseId);
+    const request=already?supabaseClient.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.supabaseId).eq("emoji",emoji):supabaseClient.from("message_reactions").upsert({message_id:m.id,user_id:me.supabaseId,emoji},{onConflict:"message_id,user_id,emoji"});
+    const {error}=await request;if(error){toast("Не удалось сохранить реакцию: "+error.message);return}
+    await loadRemoteChats();if(active)renderMessages();
+   }else{m.reactions=m.reactions||{};m.reactions[emoji]=m.reactions[emoji]||[];const a=m.reactions[emoji],i=a.indexOf(me.id);if(i>=0)a.splice(i,1);else a.push(me.id);save();renderMessages()}
+  });el.scrollTop=el.scrollHeight;
 }
 async function sendMessage(body, fileData=null, fileName=""){
  if(!active)return;
