@@ -400,9 +400,6 @@ $("#authform").onsubmit=async e=>{
    if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
    const displayName=String(f.get("displayName")).trim()||username;
    if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
-   const {data:existing,error:checkError}=await supabaseClient.from("profiles").select("id").eq("username",username).limit(1);
-   if(checkError)throw Error("Не удалось проверить логин: "+checkError.message);
-   if(existing?.length)throw Error("Этот логин уже занят. Выберите другой.");
    const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
    if(error)throw error;
    if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
