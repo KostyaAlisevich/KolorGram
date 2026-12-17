@@ -729,7 +729,7 @@ $("#body").onblur=()=>sendTypingState(false);
 $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendTypingState(false);$("#send").requestSubmit()}};
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
-$("#modbody").addEventListener("click",e=>{
+$("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="wall-save-profile"){
   (async()=>{
    const avatarFile=$("#wall-avatar-file").files[0],coverFile=$("#wall-cover-file").files[0],status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
