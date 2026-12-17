@@ -674,7 +674,17 @@ function openChat(id){
  startTypingChannel(active);markChatRead(active).catch(err=>console.warn('Read receipt:',err));
  $("#welcome").classList.add("hidden");$("#chatview").classList.remove("hidden");$("#app").classList.add("openchat");
  $("#peername").textContent=chatTitle(active);$("#peerstatus").textContent=active.supportChat?(active.supportTicket?"Обращение · "+(active.supportTicket.status==="closed"?"закрыто":"открыто"):"Напишите нам — создадим заявку"):active.title==="Kolor Bot"?"ИИ-помощник KolorGram":active.type==="channel"?"Канал":active.type==="group"?"Группа":"Личный чат";
- $("#peerletter").textContent=(chatTitle(active)||"K")[0].toUpperCase();renderMessages();renderChats();
+ $("#peerletter").textContent=(chatTitle(active)||"K")[0].toUpperCase();
+ const readOnlySupport=!!active.supportChat&&!!active.supportTicket&&active.supportTicket.status==="closed";
+ const readOnlyChannel=active.type==="channel"&&!["owner","admin"].includes(active.memberRoles?.[String(me.supabaseId)]);
+ const readOnly=readOnlySupport||readOnlyChannel;
+ $("#body").disabled=readOnly;
+ $("#body").placeholder=readOnlySupport?"Обращение закрыто":readOnlyChannel?"Публиковать могут только администраторы канала":"Сообщение";
+ const sendButton=$("#send").querySelector("button");if(sendButton)sendButton.disabled=readOnly;
+ $("#filebtn").classList.toggle("hidden",!!active.supportChat||readOnlyChannel);
+ $("#voicebtn").classList.toggle("hidden",!!active.supportChat||readOnlyChannel);
+ $("#call").classList.toggle("hidden",active.type!=="direct"||!!active.supportChat);
+ renderMessages();renderChats();
 }
 function renderMessages(){if(!active)return;$("#messages").innerHTML="";active.messages.forEach(drawMsg)}
 async function markChatRead(chat){if(!chat?.remote||!me?.supabaseId)return;const unread=(chat.messages||[]).filter(m=>String(m.sender_id)!==String(me.supabaseId)&&!m.readByMe);if(!unread.length){renderChats();return}const rows=unread.map(m=>({message_id:m.id,user_id:me.supabaseId}));const {error}=await supabaseClient.from("message_reads").upsert(rows,{onConflict:"message_id,user_id",ignoreDuplicates:true});if(error){console.warn("Read receipt:",error.message);return}unread.forEach(m=>m.readByMe=true);renderChats()}
