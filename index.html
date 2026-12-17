@@ -821,6 +821,9 @@ $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sen
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
 $("#modbody").addEventListener("click",async e=>{
+ if(e.target.id==="wall-send-gift")await openGiftCatalog(e.target.dataset.wallUser);
+ if(e.target.dataset.giftSend)await sendSelectedGift(e.target.dataset.giftSend);
+
  if(e.target.id==="wall-save-profile"){
   (async()=>{
    const avatarFile=$("#wall-avatar-file").files[0],coverFile=$("#wall-cover-file").files[0],status=$("#wall-status").value.trim(),accent=$("#wall-accent").value,displayName=$("#wall-display-name").value.trim()||me.username,bio=$("#wall-bio").value.trim();
@@ -1035,6 +1038,24 @@ $("#profile").onclick=()=>openProfile(me.supabaseId);
 function safeHttpUrl(value){
  try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)?u.href:""}catch(e){return ""}
 }
+
+let giftRecipientId=null;
+async function openGiftCatalog(recipientId){
+ giftRecipientId=String(recipientId||"");
+ if(!giftRecipientId||giftRecipientId===String(me.supabaseId))return toast("Выбери другого пользователя");
+ const {data:gifts,error}=await supabaseClient.from("kg_gifts").select("id,name,description,image_url,price,rarity").eq("is_active",true).order("price");
+ if(error)return toast("Не удалось загрузить подарки: "+error.message);
+ const cards=(gifts||[]).map(g=>`<button data-gift-send="${esc(g.id)}" style="display:flex;align-items:center;gap:12px;width:100%;padding:10px;border:1px solid #49365d;border-radius:14px;background:#241b30;color:#fff;text-align:left"><img src="${esc(safeHttpUrl(g.image_url))}" alt="" style="width:64px;height:64px;object-fit:contain"><span><b>${esc(g.name)}</b><small style="display:block;color:#b9a9c9">${esc(g.description||g.rarity)}</small><small>${Number(g.price).toLocaleString("ru-RU")} 🪙</small></span></button>`).join("");
+ modal("Подарки KolorGram",`<p>Выбери подарок для пользователя.</p><div style="display:flex;flex-direction:column;gap:8px">${cards||'<p class="empty">Подарков пока нет.</p>'}</div>`);
+}
+async function sendSelectedGift(giftId){
+ const message=prompt("Подпись к подарку (необязательно):","")||"";
+ if(message.length>180)return toast("Подпись слишком длинная");
+ const isPrivate=confirm("Сделать подарок приватным? ОК — приватный, Отмена — публичный.");
+ const {data,error}=await supabaseClient.rpc("kg_send_gift",{p_recipient_id:giftRecipientId,p_gift_id:giftId,p_message:message,p_is_private:isPrivate});
+ if(error)return toast("Не удалось отправить подарок: "+error.message);
+ toast("Подарок отправлен: "+(data?.gift_name||"готово"));$("#modal").classList.add("hidden");
+}
 async function openProfile(targetId=me?.supabaseId){
  if(!targetId)return toast("Профиль не найден");
  modal("Профиль KolorGram",'<div id="wall-profile" class="empty">Загружаем профиль…</div>');
@@ -1044,6 +1065,10 @@ async function openProfile(targetId=me?.supabaseId){
   const own=String(targetId)===String(me.supabaseId);
   const {data:posts,error:postError}=await supabaseClient.from("kg_wall_posts").select("*").eq("author_id",targetId).order("created_at",{ascending:false}).limit(50);
   if(postError)throw postError;
+  const {data:receivedGifts,error:giftError}=await supabaseClient.from("kg_gift_transfers").select("id,sender_id,gift_name,gift_image_url,message,created_at").eq("recipient_id",targetId).order("created_at",{ascending:false}).limit(60);
+  if(giftError)throw giftError;
+  const giftCards=(receivedGifts||[]).map(g=>`<div style="display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #443452;border-radius:12px;background:#211a2b"><img src="${esc(safeHttpUrl(g.gift_image_url))}" alt="" style="width:58px;height:58px;object-fit:contain"><div><b>${esc(g.gift_name)}</b><small style="display:block;color:#b6a8c5">${g.sender_id===me.supabaseId?"Отправлено тобой":"Получен подарок"} · ${new Date(g.created_at).toLocaleDateString()}</small>${g.message?`<small style="display:block">${esc(g.message)}</small>`:""}</div></div>`).join("");
+
   const avatar=safeHttpUrl(p.avatar_url),cover=safeHttpUrl(p.cover_url);
   const accent=/^#[0-9a-fA-F]{6}$/.test(p.accent_color||"")?p.accent_color:"#a779ff";
   const postHtml=(posts||[]).map(post=>{
@@ -1056,7 +1081,7 @@ async function openProfile(targetId=me?.supabaseId){
    '<div class="wall-head-info"><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><small>@'+esc(p.username)+'</small></div></div>'+
    (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
    '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
-   (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button>':'')+
+   (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button><button id="wall-send-gift" data-wall-user="'+esc(targetId)+'">🎁 Отправить подарок</button>':'')+'<h3>🎁 Подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Подарков пока нет.</p>')+'</div>'+
    (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><div class="wall-grid"><label class="upload-choice">Аватарка<input id="wall-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="upload-choice">Обложка<input id="wall-cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><small style="color:#b7a8c7">Выбери изображения прямо из галереи телефона. До 5 МБ каждое.</small><button id="wall-save-profile">Сохранить оформление</button></details>'+
    '<div class="wall-editor"><b>Новая публикация</b><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button id="wall-post-submit">Опубликовать</button></div>':'')+
    '<h3 style="margin:18px 0 6px">Стена</h3><div id="wall-posts">'+postHtml+'</div></div>';
