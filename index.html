@@ -548,7 +548,42 @@ async function sendMessage(body, fileData=null, fileName=""){
  if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}
  active.messages.push(m);drawMsg(m);refreshChats();sendTypingState(false);
 }
-$("#send").onsubmit=async e=>{e.preventDefault();const body=$("#body").value.trim();if(!body||!active)return;await sendMessage(body);$("#body").value=""};
+async function requestKolorBotReply(message){
+ const {data:{session}}=await supabaseClient.auth.getSession();
+ if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
+ const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history:[]})});
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok)throw Error(result.error||"Kolor AI: ошибка сервера ("+response.status+")");
+ if(!result.reply)throw Error("Kolor AI не вернул ответ.");
+ return String(result.reply);
+}
+$("#send").onsubmit=async e=>{
+ e.preventDefault();
+ const body=$("#body").value.trim();
+ if(!body||!active)return;
+ const isKolorBot=active.title==="Kolor Bot";
+ const chatId=active.id;
+ await sendMessage(body);
+ $("#body").value="";
+ if(!isKolorBot)return;
+ const log=$("#messages");
+ const pending=document.createElement("div");
+ pending.textContent="Kolor Bot печатает…";
+ pending.style.cssText="align-self:flex-start;color:#b99cda;font-size:12px;padding:8px";
+ log.appendChild(pending);log.scrollTop=log.scrollHeight;
+ try{
+  const answer=await requestKolorBotReply(body);
+  pending.remove();
+  if(active?.id!==chatId)return;
+  const bubble=document.createElement("div");
+  bubble.textContent=answer;
+  bubble.style.cssText="align-self:flex-start;max-width:85%;padding:10px 13px;margin:4px 0;border-radius:13px;background:#241d2e;color:#fff;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere";
+  log.appendChild(bubble);log.scrollTop=log.scrollHeight;
+ }catch(err){
+  pending.remove();
+  toast(err.message||"Kolor Bot не смог ответить");
+ }
+};
 $("#body").oninput=()=>sendTypingState(true);
 $("#body").onblur=()=>sendTypingState(false);
 $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendTypingState(false);$("#send").requestSubmit()}};
