@@ -114,6 +114,38 @@ create policy kg_messages_delete_own
 on public.messages for delete to authenticated
 using (sender_id = auth.uid() and public.kg_is_chat_member(chat_id));
 
+-- Only the creator may mark a channel as the official KolorGram channel.
+create or replace function public.kg_protect_official_channel_flag()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $guard$
+declare
+  v_is_creator boolean;
+begin
+  if current_user in ('authenticated','anon') then
+    select exists(
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role = 'creator'
+    ) into v_is_creator;
+    if tg_op = 'INSERT' then
+      if coalesce(new.is_official,false) and not coalesce(v_is_creator,false) then
+        raise exception 'Только создатель может создать официальный канал';
+      end if;
+    elsif new.is_official is distinct from old.is_official
+       and not coalesce(v_is_creator,false) then
+      raise exception 'Только создатель может менять признак официального канала';
+    end if;
+  end if;
+  return new;
+end;
+$guard$;
+
+drop trigger if exists kg_protect_official_channel_flag on public.chats;
+create trigger kg_protect_official_channel_flag
+before insert or update on public.chats
+for each row execute function public.kg_protect_official_channel_flag();
+
 -- 4) Message read receipts and reactions.
 -- These tables were referenced by the client but were absent from the schema
 -- inventory previously supplied for this project. Create them if missing.
