@@ -245,6 +245,16 @@ using (
   )
 );
 
+-- Keep new profiles in the least-privileged state by default.
+alter table public.profiles
+  alter column role set default 'user',
+  alter column is_verified set default false,
+  alter column is_banned set default false;
+
+update public.profiles set role = 'user' where role is null;
+update public.profiles set is_verified = false where is_verified is null;
+update public.profiles set is_banned = false where is_banned is null;
+
 -- 6) Protect privileged profile fields from direct browser updates.
 create or replace function public.kg_protect_profile_privileged_fields()
 returns trigger
@@ -290,7 +300,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid() for update;
-  if v_actor_role not in ('creator','deputy') then raise exception 'Недостаточно прав'; end if;
+  if coalesce(v_actor_role,'') not in ('creator','deputy') then raise exception 'Недостаточно прав'; end if;
   if p_new_role not in ('creator','deputy','admin','senior_moderator','moderator','support','user') then
     raise exception 'Неизвестная роль';
   end if;
@@ -346,7 +356,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid();
-  if v_actor_role not in ('creator','deputy','admin','senior_moderator') then raise exception 'Недостаточно прав'; end if;
+  if coalesce(v_actor_role,'') not in ('creator','deputy','admin','senior_moderator') then raise exception 'Недостаточно прав'; end if;
   select role into v_target_role from public.profiles where id = p_target_user_id for update;
   if not found then raise exception 'Пользователь не найден'; end if;
   if v_target_role = 'creator' and v_actor_role <> 'creator' then raise exception 'Нельзя менять статус создателя'; end if;
@@ -373,7 +383,7 @@ declare
 begin
   if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid();
-  if v_actor_role not in ('creator','deputy','admin','senior_moderator','moderator') then raise exception 'Недостаточно прав'; end if;
+  if coalesce(v_actor_role,'') not in ('creator','deputy','admin','senior_moderator','moderator') then raise exception 'Недостаточно прав'; end if;
   if length(trim(coalesce(p_reason,''))) not between 1 and 500 then raise exception 'Причина должна содержать от 1 до 500 символов'; end if;
   if not exists(select 1 from public.profiles where id = p_target_user_id) then raise exception 'Пользователь не найден'; end if;
   insert into public.kg_moderation_warnings(target_user_id,moderator_id,reason)
@@ -447,7 +457,19 @@ using (caller_id = auth.uid() or receiver_id = auth.uid());
 drop policy if exists kg_calls_insert_caller on public.calls;
 create policy kg_calls_insert_caller
 on public.calls for insert to authenticated
-with check (caller_id = auth.uid());
+with check (
+  caller_id = auth.uid()
+  and receiver_id <> auth.uid()
+  and exists (
+    select 1
+    from public.chat_members a
+    join public.chat_members b on b.chat_id = a.chat_id
+    join public.chats c on c.id = a.chat_id
+    where a.user_id = auth.uid()
+      and b.user_id = receiver_id
+      and c.type = 'private'
+  )
+);
 
 drop policy if exists kg_calls_update_participant on public.calls;
 create policy kg_calls_update_participant
@@ -595,8 +617,8 @@ with check (
 );
 create policy kg_guard_message_reads_update
 on public.message_reads as restrictive for update to authenticated
-using (user_id = auth.uid())
-with check (user_id = auth.uid());
+using (user_id = auth.uid() and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id)))
+with check (user_id = auth.uid() and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id)));
 create policy kg_guard_message_reads_delete
 on public.message_reads as restrictive for delete to authenticated
 using (user_id = auth.uid());
@@ -621,8 +643,8 @@ with check (
 );
 create policy kg_guard_message_reactions_update
 on public.message_reactions as restrictive for update to authenticated
-using (user_id = auth.uid())
-with check (user_id = auth.uid());
+using (user_id = auth.uid() and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id)))
+with check (user_id = auth.uid() and exists (select 1 from public.messages m where m.id = message_id and public.kg_is_chat_member(m.chat_id)));
 create policy kg_guard_message_reactions_delete
 on public.message_reactions as restrictive for delete to authenticated
 using (user_id = auth.uid());
@@ -671,7 +693,19 @@ using (caller_id = auth.uid() or receiver_id = auth.uid());
 drop policy if exists kg_guard_calls_insert on public.calls;
 create policy kg_guard_calls_insert
 on public.calls as restrictive for insert to authenticated
-with check (caller_id = auth.uid());
+with check (
+  caller_id = auth.uid()
+  and receiver_id <> auth.uid()
+  and exists (
+    select 1
+    from public.chat_members a
+    join public.chat_members b on b.chat_id = a.chat_id
+    join public.chats c on c.id = a.chat_id
+    where a.user_id = auth.uid()
+      and b.user_id = receiver_id
+      and c.type = 'private'
+  )
+);
 
 drop policy if exists kg_guard_calls_update on public.calls;
 create policy kg_guard_calls_update
