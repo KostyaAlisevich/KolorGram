@@ -259,13 +259,14 @@ async function loadRemoteChats(){
  ]);
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
  const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{}});byChat.set(r.chat_id,a)}
- db.chats=(chatRows||[]).map(c=>({id:c.id,type:c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),messages:byChat.get(c.id)||[],remote:true}));
+ db.chats=(chatRows||[]).map(c=>({id:c.id,type:c.type==="private"?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),messages:byChat.get(c.id)||[],remote:true}));
  for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
 async function createRemoteChat(type,title,memberIds){
  const ids=[...new Set([me.supabaseId,...memberIds])];
- const {data:chat,error}=await supabaseClient.from("chats").insert({type,title:title||null,created_by:me.supabaseId}).select("id,title,type,created_by,created_at").single();
+ const dbType=type==="direct"?"private":type;
+ const {data:chat,error}=await supabaseClient.from("chats").insert({type:dbType,title:title||null,created_by:me.supabaseId}).select("id,title,type,created_by,created_at").single();
  if(error)throw error;
  const rows=ids.map(user_id=>({chat_id:chat.id,user_id,member_role:user_id===me.supabaseId?"owner":"member"}));
  const {error:memberError}=await supabaseClient.from("chat_members").insert(rows);
