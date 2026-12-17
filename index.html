@@ -1008,7 +1008,7 @@ function cleanStories(){const now=Date.now();db.stories=db.stories.filter(s=>s.e
 function loadStories(){cleanStories();$("#storylist").innerHTML=db.stories.map(s=>`<button data-story="${s.id}" title="${esc(s.caption||"История")}">${esc(userById(s.owner)?.displayName||"Пользователь")}</button>`).join("");document.querySelectorAll("[data-story]").forEach(b=>b.onclick=()=>{const s=db.stories.find(x=>x.id===b.dataset.story);if(s)modal("История",`<p>${esc(s.caption||"")}</p>${s.data.startsWith("data:image")?`<img src="${s.data}" style="max-width:100%;border-radius:12px">`:`<a href="${s.data}" download="${esc(s.name)}">Открыть файл</a>`}`)})}
 $("#addstory").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="image/*,video/*";inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>2*1024*1024){toast("История должна быть не больше 2 МБ");return}readFile(f,data=>{db.stories.push({id:uid(),owner:me.id,name:f.name,type:f.type,data,caption:f.name,createdAt:Date.now(),expiresAt:Date.now()+86400000});save();loadStories();toast("История сохранена на 24 часа")})};inp.click()};
 $("#call").onclick=()=>startAudioCall();
-$("#video").remove();
+document.querySelector("#video")?.remove();
 async function openGroupMembers(){
  if(!active||active.type!=="group")return;
  const chatId=active.id;
