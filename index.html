@@ -12,6 +12,12 @@
 .ticket-open{color:#ffcf83}.ticket-closed{color:#92e6b2}
 #modbody select,#modbody input{margin:4px 0}
 @media(max-width:700px){.modalbox{padding:20px;max-height:90dvh}.admin-grid{grid-template-columns:repeat(2,1fr)}}
+
+/* KolorGram profile wall */
+.modalbox:has(#wall-profile){width:min(760px,96vw);max-height:92dvh}
+.wall-cover{height:150px;border-radius:15px;background:linear-gradient(120deg,#55347d,#21172d);background-size:cover;background-position:center;margin-bottom:-38px}
+.wall-avatar{width:86px;height:86px;border-radius:24px;border:4px solid #1b1524;background:#68439d;object-fit:cover;display:grid;place-items:center;font-size:30px;font-weight:800;position:relative;margin-left:18px}
+.wall-head{display:flex;align-items:end;gap:14px;margin-bottom:16px}.wall-head-info{padding-bottom:5px;min-width:0}.wall-head-info h2{margin:0 0 4px;font-size:20px}.wall-head-info small{color:#b7a8c7}.wall-status{color:#d0c0e0;font-size:12px;margin:8px 0}.wall-post{background:#241d2e;border:1px solid #40334e;border-radius:14px;padding:13px;margin:10px 0;overflow-wrap:anywhere}.wall-post img{max-width:100%;max-height:360px;object-fit:contain;border-radius:10px;margin-top:9px}.wall-post small{color:#a99bb8;font-size:10px}.wall-post button{font-size:11px!important;padding:6px 9px!important}.wall-editor{background:#211a2b;border:1px solid #49385d;border-radius:14px;padding:12px;margin:12px 0}.wall-editor textarea{min-height:78px}.wall-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:520px){.wall-grid{grid-template-columns:1fr}.wall-cover{height:115px}}
 </style></head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox"><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" placeholder="Уникальный логин" required minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль (от 10 символов)" required minlength="10" autocomplete="current-password"><button class="primary">Продолжить</button><p id="autherr"></p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
 <div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 3.1 · Supabase</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call">☎</button><button id="video">▣</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram 3.0</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="cloud">Kolor Cloud</button><button data-panel="bots">Kolor Bots</button><button data-panel="admin">Админ-панель</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
@@ -590,6 +596,42 @@ $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sen
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
 $("#modbody").addEventListener("click",e=>{
+ if(e.target.id==="wall-save-profile"){
+  (async()=>{
+   const avatar=safeHttpUrl($("#wall-avatar-url").value.trim()),cover=safeHttpUrl($("#wall-cover-url").value.trim()),status=$("#wall-status").value.trim(),accent=$("#wall-accent").value;
+   if($("#wall-avatar-url").value.trim()&&!avatar)return toast("Укажите корректную ссылку на аватар (http/https)");
+   if($("#wall-cover-url").value.trim()&&!cover)return toast("Укажите корректную ссылку на обложку (http/https)");
+   const {error}=await supabaseClient.from("profiles").update({avatar_url:avatar||null,cover_url:cover||null,status,accent_color:accent}).eq("id",me.supabaseId);
+   if(error)return toast("Не удалось сохранить профиль: "+error.message);
+   toast("Оформление профиля сохранено");await openProfile(me.supabaseId);
+  })();
+ }
+ if(e.target.id==="wall-post-submit"){
+  (async()=>{
+   const body=$("#wall-post-body").value.trim(),rawImage=$("#wall-post-image").value.trim(),image=safeHttpUrl(rawImage);
+   if(!body&&!image)return toast("Добавьте текст или ссылку на фото");
+   if(rawImage&&!image)return toast("Ссылка на фото должна начинаться с http:// или https://");
+   e.target.disabled=true;
+   const {error}=await supabaseClient.from("kg_wall_posts").insert({author_id:me.supabaseId,body,image_url:image||null});
+   if(error){e.target.disabled=false;return toast("Не удалось опубликовать: "+error.message)}
+   toast("Публикация добавлена на стену");await openProfile(me.supabaseId);
+  })();
+ }
+ if(e.target.dataset.wallDelete){
+  if(!confirm("Удалить эту публикацию?"))return;
+  supabaseClient.from("kg_wall_posts").delete().eq("id",e.target.dataset.wallDelete).eq("author_id",me.supabaseId).then(async({error})=>{
+   if(error)return toast("Не удалось удалить публикацию: "+error.message);
+   toast("Публикация удалена");await openProfile(me.supabaseId);
+  });
+ }
+ if(e.target.id==="wall-message"){
+  const target=e.target.dataset.wallUser,peer=db.users.find(u=>String(u.supabaseId)===String(target));
+  if(!peer)return toast("Пользователь не найден в списке");
+  const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(target));
+  $("#modal").classList.add("hidden");
+  if(existing){refreshChats();openChat(existing.id)}
+  else createRemoteChat("direct","",[target]).catch(err=>toast("Не удалось открыть чат: "+err.message));
+ }
  if(e.target.id==="call-accept")acceptAudioCall();
  if(e.target.id==="call-reject")finishAudioCall("rejected");
  if(e.target.id==="call-end")finishAudioCall("ended");
@@ -696,7 +738,7 @@ $("#search").oninput=()=>{
  const localUsers=db.users.filter(u=>u.id!==me.id&&(u.username.includes(q)||u.displayName.toLowerCase().includes(q)));
  const localChats=visibleChats().filter(c=>chatTitle(c).toLowerCase().includes(q));
  $("#chats").innerHTML=[...localUsers.map(u=>`<div class="chatitem" data-user="${u.id}"><i>${esc(u.displayName[0])}</i><div><b>${esc(u.displayName)}</b><small>@${esc(u.username)} · локальный пользователь</small></div></div>`),...localChats.map(c=>`<div class="chatitem" data-id="${c.id}"><i>▣</i><div><b>${esc(chatTitle(c))}</b><small>Чат</small></div></div>`)].join("")||'<p class="empty">Ничего не найдено</p>';
- document.querySelectorAll("[data-user]").forEach(x=>x.onclick=()=>{const peer=userById(x.dataset.user);if(!peer?.supabaseId)return toast("Профиль не найден");const c=db.chats.find(c=>c.type==="direct"&&c.members.includes(peer.supabaseId));if(c)openChat(c.id);else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast(err.message))});
+ document.querySelectorAll("[data-user]").forEach(x=>x.onclick=()=>openProfile(userById(x.dataset.user)?.supabaseId));
  document.querySelectorAll("#chats [data-id]").forEach(x=>x.onclick=()=>openChat(x.dataset.id));
 };
 function readFile(file,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.onerror=()=>toast("Не удалось прочитать файл");r.readAsDataURL(file)}
@@ -709,7 +751,38 @@ $("#voicebtn").onclick=async()=>{
 };
 $("#emoji").onclick=()=>{$("#body").value+=" 😊";$("#body").focus()};
 $("#supportbtn").onclick=()=>loadSupportCenter(false);
-$("#profile").onclick=()=>modal("Профиль",`<input id="pname" value="${esc(me.displayName)}" placeholder="Имя"><textarea id="pbio" placeholder="О себе">${esc(me.bio||"")}</textarea><hr><b>Смена пароля</b><input id="newpass" type="password" minlength="10" placeholder="Новый пароль (от 10 символов)"><button id="saveprofile">Сохранить профиль</button>`);
+$("#profile").onclick=()=>openProfile(me.supabaseId);
+
+function safeHttpUrl(value){
+ try{const u=new URL(String(value||""));return ["https:","http:"].includes(u.protocol)?u.href:""}catch(e){return ""}
+}
+async function openProfile(targetId=me?.supabaseId){
+ if(!targetId)return toast("Профиль не найден");
+ modal("Профиль KolorGram",'<div id="wall-profile" class="empty">Загружаем профиль…</div>');
+ try{
+  const {data:p,error}=await supabaseClient.from("profiles").select("id,username,display_name,bio,avatar_url,cover_url,status,accent_color,profile_theme,is_verified").eq("id",targetId).maybeSingle();
+  if(error)throw error;if(!p)throw Error("Профиль не найден");
+  const own=String(targetId)===String(me.supabaseId);
+  const {data:posts,error:postError}=await supabaseClient.from("kg_wall_posts").select("*").eq("author_id",targetId).order("created_at",{ascending:false}).limit(50);
+  if(postError)throw postError;
+  const avatar=safeHttpUrl(p.avatar_url),cover=safeHttpUrl(p.cover_url);
+  const accent=/^#[0-9a-fA-F]{6}$/.test(p.accent_color||"")?p.accent_color:"#a779ff";
+  const postHtml=(posts||[]).map(post=>{
+   const img=safeHttpUrl(post.image_url);
+   return '<article class="wall-post"><div style="display:flex;justify-content:space-between;gap:8px"><small>'+new Date(post.created_at).toLocaleString()+'</small>'+(own?'<button data-wall-delete="'+esc(post.id)+'" class="danger">Удалить</button>':'')+'</div><div style="white-space:pre-wrap;margin-top:8px">'+esc(post.body||"")+'</div>'+(img?'<img src="'+esc(img)+'" alt="Фото публикации" loading="lazy">':'')+'</article>'
+  }).join("")||'<p class="empty">Пока нет публикаций.</p>';
+  $("#modbody").innerHTML='<div id="wall-profile">'+
+   '<div class="wall-cover" style="'+(cover?'background-image:url(&quot;'+esc(cover)+'&quot;)':'')+'"></div>'+
+   '<div class="wall-head"><div class="wall-avatar" style="color:white;background-color:'+accent+'">'+(avatar?'<img src="'+esc(avatar)+'" style="width:100%;height:100%;object-fit:cover;border-radius:18px" alt="Аватар">':esc((p.display_name||p.username||"?")[0].toUpperCase()))+'</div>'+
+   '<div class="wall-head-info"><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><small>@'+esc(p.username)+'</small></div></div>'+
+   (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
+   '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
+   (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button>':'')+
+   (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><div class="wall-grid"><input id="wall-avatar-url" placeholder="Ссылка на аватар" value="'+esc(p.avatar_url||"")+'"><input id="wall-cover-url" placeholder="Ссылка на обложку" value="'+esc(p.cover_url||"")+'"><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><button id="wall-save-profile">Сохранить оформление</button></details>'+
+   '<div class="wall-editor"><b>Новая публикация</b><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button id="wall-post-submit">Опубликовать</button></div>':'')+
+   '<h3 style="margin:18px 0 6px">Стена</h3><div id="wall-posts">'+postHtml+'</div></div>';
+ }catch(err){$("#modbody").innerHTML='<div id="wall-profile"><p style="color:#ff9bad">Не удалось загрузить профиль или стену: '+esc(err.message)+'</p><p style="font-size:12px;color:#b8a9c8">Проверь, что выполнил SQL-файл SUPABASE_PROFILE_WALL.sql в Supabase SQL Editor.</p></div>'}
+}
 function cleanStories(){const now=Date.now();db.stories=db.stories.filter(s=>s.expiresAt>now);save()}
 function loadStories(){cleanStories();$("#storylist").innerHTML=db.stories.map(s=>`<button data-story="${s.id}" title="${esc(s.caption||"История")}">${esc(userById(s.owner)?.displayName||"Пользователь")}</button>`).join("");document.querySelectorAll("[data-story]").forEach(b=>b.onclick=()=>{const s=db.stories.find(x=>x.id===b.dataset.story);if(s)modal("История",`<p>${esc(s.caption||"")}</p>${s.data.startsWith("data:image")?`<img src="${s.data}" style="max-width:100%;border-radius:12px">`:`<a href="${s.data}" download="${esc(s.name)}">Открыть файл</a>`}`)})}
 $("#addstory").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="image/*,video/*";inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>2*1024*1024){toast("История должна быть не больше 2 МБ");return}readFile(f,data=>{db.stories.push({id:uid(),owner:me.id,name:f.name,type:f.type,data,caption:f.name,createdAt:Date.now(),expiresAt:Date.now()+86400000});save();loadStories();toast("История сохранена на 24 часа")})};inp.click()};
