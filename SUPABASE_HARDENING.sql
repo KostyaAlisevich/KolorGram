@@ -17,31 +17,18 @@ where c.type = 'channel'
   );
 
 -- 2) SECURITY DEFINER helpers used by RLS policies.
-create or replace function public.kg_is_active_user()
-returns boolean
-language sql
-stable
-security definer
-set search_path = pg_catalog, public
-as $
-  select auth.uid() is not null and exists (
-    select 1 from public.profiles p
-    where p.id = auth.uid() and coalesce(p.is_banned,false) = false
-  );
-$;
-
 create or replace function public.kg_is_chat_member(p_chat_id uuid)
 returns boolean
 language sql
 stable
 security definer
 set search_path = pg_catalog, public
-as $
-  select public.kg_is_active_user() and exists (
+as $$
+  select auth.uid() is not null and exists (
     select 1 from public.chat_members cm
     where cm.chat_id = p_chat_id and cm.user_id = auth.uid()
   );
-$;
+$$;
 
 create or replace function public.kg_is_staff()
 returns boolean
@@ -49,18 +36,16 @@ language sql
 stable
 security definer
 set search_path = pg_catalog, public
-as $
-  select public.kg_is_active_user() and exists (
+as $$
+  select auth.uid() is not null and exists (
     select 1 from public.profiles p
     where p.id = auth.uid()
       and p.role in ('creator','deputy','admin','senior_moderator','moderator','support')
   );
-$;
+$$;
 
-revoke all on function public.kg_is_active_user() from public, anon;
 revoke all on function public.kg_is_chat_member(uuid) from public, anon;
 revoke all on function public.kg_is_staff() from public, anon;
-grant execute on function public.kg_is_active_user() to authenticated;
 grant execute on function public.kg_is_chat_member(uuid) to authenticated;
 grant execute on function public.kg_is_staff() to authenticated;
 
@@ -73,34 +58,29 @@ drop policy if exists kg_chats_select_member_or_public on public.chats;
 create policy kg_chats_select_member_or_public
 on public.chats for select to authenticated
 using (
-  public.kg_is_active_user()
-  and (
-    created_by = auth.uid()
-    or (type = 'channel' and is_public = true)
-    or public.kg_is_chat_member(id)
-  )
+  created_by = auth.uid()
+  or (type = 'channel' and is_public = true)
+  or public.kg_is_chat_member(id)
 );
 
 drop policy if exists kg_chats_insert_owner on public.chats;
 create policy kg_chats_insert_owner
 on public.chats for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and created_by = auth.uid()
+  created_by = auth.uid()
   and (is_official = false or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'creator'))
 );
 
 drop policy if exists kg_chat_members_select_for_members on public.chat_members;
 create policy kg_chat_members_select_for_members
 on public.chat_members for select to authenticated
-using (public.kg_is_active_user() and (user_id = auth.uid() or public.kg_is_chat_member(chat_id)));
+using (user_id = auth.uid() or public.kg_is_chat_member(chat_id));
 
 drop policy if exists kg_chat_members_insert_self_or_chat_creator on public.chat_members;
 create policy kg_chat_members_insert_self_or_chat_creator
 on public.chat_members for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and (
+  (
     user_id = auth.uid()
     and exists (
       select 1 from public.chats c
@@ -233,7 +213,6 @@ create policy kg_attachments_read_chat_members
 on storage.objects for select to authenticated
 using (
   bucket_id = 'attachments'
-  and public.kg_is_active_user()
   and exists (
     select 1 from public.chat_members cm
     where cm.chat_id::text = (storage.foldername(name))[1]
@@ -246,7 +225,6 @@ create policy kg_attachments_upload_chat_members
 on storage.objects for insert to authenticated
 with check (
   bucket_id = 'attachments'
-  and public.kg_is_active_user()
   and exists (
     select 1 from public.chat_members cm
     where cm.chat_id::text = (storage.foldername(name))[1]
@@ -339,7 +317,7 @@ declare
   v_actor_role text;
   v_target_role text;
 begin
-  if not public.kg_is_active_user() then raise exception 'Аккаунт не активен'; end if;
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid() for update;
   if coalesce(v_actor_role,'') not in ('creator','deputy') then raise exception 'Недостаточно прав'; end if;
   if coalesce(p_new_role,'') not in ('creator','deputy','admin','senior_moderator','moderator','support','user') then
@@ -395,7 +373,7 @@ declare
   v_actor_role text;
   v_target_role text;
 begin
-  if not public.kg_is_active_user() then raise exception 'Аккаунт не активен'; end if;
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid();
   if coalesce(v_actor_role,'') not in ('creator','deputy','admin','senior_moderator') then raise exception 'Недостаточно прав'; end if;
   select role into v_target_role from public.profiles where id = p_target_user_id for update;
@@ -461,7 +439,7 @@ declare
   v_minute_count integer;
   v_day_count integer;
 begin
-  if not public.kg_is_active_user() then raise exception 'Аккаунт не активен'; end if;
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   insert into public.kg_ai_rate_limits as current_usage(user_id,minute_started_at,minute_count,day_started_at,day_count)
   values(auth.uid(),now(),1,current_date,1)
   on conflict(user_id) do update set
@@ -493,14 +471,13 @@ alter table public.call_signals enable row level security;
 drop policy if exists kg_calls_select_participant on public.calls;
 create policy kg_calls_select_participant
 on public.calls for select to authenticated
-using (public.kg_is_active_user() and (caller_id = auth.uid() or receiver_id = auth.uid()));
+using (caller_id = auth.uid() or receiver_id = auth.uid());
 
 drop policy if exists kg_calls_insert_caller on public.calls;
 create policy kg_calls_insert_caller
 on public.calls for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and caller_id = auth.uid()
+  caller_id = auth.uid()
   and receiver_id <> auth.uid()
   and exists (
     select 1
@@ -516,8 +493,8 @@ with check (
 drop policy if exists kg_calls_update_participant on public.calls;
 create policy kg_calls_update_participant
 on public.calls for update to authenticated
-using (public.kg_is_active_user() and (caller_id = auth.uid() or receiver_id = auth.uid()))
-with check (public.kg_is_active_user() and (caller_id = auth.uid() or receiver_id = auth.uid()));
+using (caller_id = auth.uid() or receiver_id = auth.uid())
+with check (caller_id = auth.uid() or receiver_id = auth.uid());
 
 drop policy if exists kg_call_signals_select_participant on public.call_signals;
 create policy kg_call_signals_select_participant
@@ -533,8 +510,7 @@ drop policy if exists kg_call_signals_insert_sender on public.call_signals;
 create policy kg_call_signals_insert_sender
 on public.call_signals for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and sender_id = auth.uid()
+  sender_id = auth.uid()
   and exists (
     select 1 from public.calls c
     where c.id = call_id
@@ -550,14 +526,13 @@ alter table public.support_replies enable row level security;
 drop policy if exists kg_support_tickets_select_owner_or_staff on public.support_tickets;
 create policy kg_support_tickets_select_owner_or_staff
 on public.support_tickets for select to authenticated
-using (public.kg_is_active_user() and (user_id = auth.uid() or public.kg_is_staff()));
+using (user_id = auth.uid() or public.kg_is_staff());
 
 drop policy if exists kg_support_replies_select_owner_or_staff on public.support_replies;
 create policy kg_support_replies_select_owner_or_staff
 on public.support_replies for select to authenticated
 using (
-  public.kg_is_active_user()
-  and (public.kg_is_staff()
+  public.kg_is_staff()
   or exists (
     select 1 from public.support_tickets t
     where t.id = ticket_id and t.user_id = auth.uid()
@@ -594,34 +569,29 @@ drop policy if exists kg_guard_chats_select on public.chats;
 create policy kg_guard_chats_select
 on public.chats as restrictive for select to authenticated
 using (
-  public.kg_is_active_user()
-  and (
-    created_by = auth.uid()
-    or (type = 'channel' and is_public = true)
-    or public.kg_is_chat_member(id)
-  )
+  created_by = auth.uid()
+  or (type = 'channel' and is_public = true)
+  or public.kg_is_chat_member(id)
 );
 
 drop policy if exists kg_guard_chats_insert on public.chats;
 create policy kg_guard_chats_insert
 on public.chats as restrictive for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and created_by = auth.uid()
+  created_by = auth.uid()
   and (is_official = false or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'creator'))
 );
 
 drop policy if exists kg_guard_chat_members_select on public.chat_members;
 create policy kg_guard_chat_members_select
 on public.chat_members as restrictive for select to authenticated
-using (public.kg_is_active_user() and (user_id = auth.uid() or public.kg_is_chat_member(chat_id)));
+using (user_id = auth.uid() or public.kg_is_chat_member(chat_id));
 
 drop policy if exists kg_guard_chat_members_insert on public.chat_members;
 create policy kg_guard_chat_members_insert
 on public.chat_members as restrictive for insert to authenticated
 with check (
-  public.kg_is_active_user()
-  and (
+  (
     user_id = auth.uid()
     and exists (select 1 from public.chats c where c.id = chat_id and c.type = 'channel' and c.is_public = true)
   )
@@ -706,7 +676,7 @@ create policy kg_guard_attachments_read
 on storage.objects as restrictive for select to authenticated
 using (
   bucket_id <> 'attachments'
-  or (public.kg_is_active_user() and exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid()))
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
 );
 
 drop policy if exists kg_guard_attachments_insert on storage.objects;
@@ -714,7 +684,7 @@ create policy kg_guard_attachments_insert
 on storage.objects as restrictive for insert to authenticated
 with check (
   bucket_id <> 'attachments'
-  or (public.kg_is_active_user() and exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
+  or exists (select 1 from public.chat_members cm where cm.chat_id::text = (storage.foldername(name))[1] and cm.user_id = auth.uid())
 );
 
 drop policy if exists kg_guard_attachments_update on storage.objects;
@@ -769,8 +739,7 @@ drop policy if exists kg_guard_call_signals_select on public.call_signals;
 create policy kg_guard_call_signals_select
 on public.call_signals as restrictive for select to authenticated
 using (
-  public.kg_is_active_user()
-  and exists (select 1 from public.calls c where c.id = call_id and (c.caller_id = auth.uid() or c.receiver_id = auth.uid()))
+  exists (select 1 from public.calls c where c.id = call_id and (c.caller_id = auth.uid() or c.receiver_id = auth.uid()))
 );
 
 drop policy if exists kg_guard_call_signals_insert on public.call_signals;
@@ -796,7 +765,7 @@ create policy kg_guard_support_replies_select
 on public.support_replies as restrictive for select to authenticated
 using (
   public.kg_is_staff()
-  or exists (select 1 from public.support_tickets t where t.id = ticket_id and t.user_id = auth.uid()))
+  or exists (select 1 from public.support_tickets t where t.id = ticket_id and t.user_id = auth.uid())
 );
 
 drop policy if exists kg_guard_moderation_warnings_select on public.kg_moderation_warnings;
