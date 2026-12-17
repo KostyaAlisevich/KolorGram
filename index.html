@@ -349,8 +349,8 @@ async function handleCallSignal(signal){
    await activeCall.pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
    for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
    if($("#call-status"))$("#call-status").textContent="Подключение…";
-  }else if(signal.signal_type==="ice_candidate"&&activeCall.pc&&signal.payload){
-   if(!activeCall.pc.remoteDescription){activeCall.pendingIce=activeCall.pendingIce||[];activeCall.pendingIce.push(signal.payload)}else await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
+  }else if(signal.signal_type==="ice_candidate"&&signal.payload){
+   if(!activeCall.pc||!activeCall.pc.remoteDescription){activeCall.pendingIce=activeCall.pendingIce||[];activeCall.pendingIce.push(signal.payload)}else await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
   }
  }catch(err){toast("Ошибка соединения: "+err.message)}
 }
