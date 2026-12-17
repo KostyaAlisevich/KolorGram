@@ -27,7 +27,7 @@ Run these SQL files in Supabase Dashboard → SQL Editor, in this order. Existin
 4. `SUPABASE_SUPPORT.sql`
 5. `SUPABASE_HARDENING.sql`
 
-The hardening migration expects the existing base tables used by the app: `profiles`, `chats`, `chat_members`, `messages`, `message_reads`, `message_reactions`, `calls`, `call_signals`, `support_tickets`, and `support_replies`. It adds the public-channel flag, a private attachments bucket, RLS policies, server-side role/moderation functions, an AI rate-limit table, and Realtime publication entries. It does not drop application tables or message data.
+The hardening migration expects the existing base tables used by the app: `profiles`, `chats`, `chat_members`, `messages`, `message_reads`, `message_reactions`, `calls`, `call_signals`, `support_tickets`, and `support_replies`. It creates the message read-receipt and reaction tables if missing, adds public/official-channel flags, configures the private attachments bucket, installs RLS policies, server-side role/moderation functions, an AI rate-limit table, and Realtime publication entries. It does not drop application tables or message data.
 
 If a migration fails, stop and inspect the exact SQL error before continuing. Do not disable RLS or expose a Supabase service-role/secret key in the browser.
 
