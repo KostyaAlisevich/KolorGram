@@ -294,16 +294,52 @@ async function ensureRemoteStarterChats(){
  }
  if(changed)await loadRemoteChats();
 }
+function updateMessageReactions(messageId, userId, emoji, add){
+ const chat=db.chats.find(x=>x.messages.some(m=>String(m.id)===String(messageId)));
+ if(!chat)return;
+ const msg=chat.messages.find(m=>String(m.id)===String(messageId));if(!msg)return;
+ msg.reactions=msg.reactions||{};msg.reactions[emoji]=msg.reactions[emoji]||[];
+ const list=msg.reactions[emoji],idx=list.indexOf(userId);
+ if(add&&idx<0)list.push(userId);if(!add&&idx>=0)list.splice(idx,1);
+ if(active?.id===chat.id){
+  const node=$("#messages")?.querySelector('[data-id="'+CSS.escape(String(messageId))+'"]');
+  if(node)node.querySelectorAll("[data-react]").forEach(b=>{const e=b.dataset.react;b.textContent=e+(msg.reactions[e]?.length?" "+msg.reactions[e].length:"")});
+ }
+}
+async function addRealtimeMessage(row){
+ if(!row?.chat_id||!row.id)return;
+ const chat=db.chats.find(x=>String(x.id)===String(row.chat_id));if(!chat)return;
+ let msg=chat.messages.find(x=>String(x.id)===String(row.id));
+ if(!msg){
+  msg={id:row.id,chat_id:row.chat_id,sender_id:row.sender_id,body:row.content||"",created_at:row.created_at,file_url:row.file_url,fileName:row.file_name,message_type:row.message_type,reactions:{},remote:true};
+  if(msg.file_url){
+   if(/^https?:\/\//i.test(msg.file_url))msg.fileHref=msg.file_url;
+   else{const signed=await supabaseClient.storage.from("attachments").createSignedUrl(msg.file_url,3600);if(!signed.error)msg.fileHref=signed.data.signedUrl}
+  }
+  chat.messages.push(msg);
+  if(active?.id===chat.id)drawMsg(msg);
+  refreshChats();
+ }
+}
 function subscribeRemote(){
  if(remoteChannel)supabaseClient.removeChannel(remoteChannel);
  remoteChannel=supabaseClient.channel("kolorgram-user-"+me.supabaseId)
- .on("postgres_changes",{event:"*",schema:"public",table:"messages"},async payload=>{
-  const row=payload.new;if(!row?.chat_id)return;
-  if(!db.chats.some(c=>c.id===row.chat_id))return;
-  await loadRemoteChats();
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},payload=>{addRealtimeMessage(payload.new).catch(err=>console.warn("Realtime message:",err))})
+ .on("postgres_changes",{event:"UPDATE",schema:"public",table:"messages"},payload=>{
+  const row=payload.new,chat=db.chats.find(x=>String(x.id)===String(row.chat_id));if(!chat)return;
+  const msg=chat.messages.find(x=>String(x.id)===String(row.id));if(!msg)return;
+  msg.body=row.content||msg.body;msg.edited_at=row.edited_at;
+  const node=$("#messages")?.querySelector('[data-id="'+CSS.escape(String(row.id))+'"]');
+  const body=node?.querySelector("span");if(body)body.textContent=msg.body;
  })
- .on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},async()=>{await loadRemoteChats()})
- .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats)
+ .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},payload=>{
+  const row=payload.old;for(const chat of db.chats){const idx=chat.messages.findIndex(m=>String(m.id)===String(row.id));if(idx>=0){chat.messages.splice(idx,1);$("#messages")?.querySelector('[data-id="'+CSS.escape(String(row.id))+'"]')?.remove();refreshChats();break}}
+ })
+ .on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},payload=>{
+  const row=payload.eventType==="DELETE"?payload.old:payload.new;
+  if(row?.message_id&&row?.user_id&&row?.emoji)updateMessageReactions(row.message_id,row.user_id,row.emoji,payload.eventType!=="DELETE");
+ })
+ .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},()=>loadRemoteChats().catch(console.warn))
  .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
  .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
@@ -491,7 +527,7 @@ async function sendMessage(body, fileData=null, fileName=""){
  const payload={chat_id:active.id,sender_id:me.supabaseId,content:body||"",message_type:kind,file_url:filePath,file_name:fileName||null};
  const {data,error}=await supabaseClient.from("messages").insert(payload).select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at").single();
  if(error){if(filePath)await supabaseClient.storage.from("attachments").remove([filePath]);toast("Не удалось отправить сообщение: "+error.message);return}
- const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,file_url:data.file_url,fileName:data.file_name,message_type:data.message_type,reactions:{}};
+ const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,file_url:data.file_url,fileName:data.file_name,message_type:data.message_type,reactions:{},remote:true};
  if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}
  active.messages.push(m);drawMsg(m);refreshChats();
 }
