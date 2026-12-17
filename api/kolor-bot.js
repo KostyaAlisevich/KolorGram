@@ -48,6 +48,39 @@ module.exports = async function handler(req, res) {
     if (!userResponse.ok) return res.status(401).json({ error: "Сессия недействительна. Войдите заново." });
     const user = await userResponse.json();
 
+    // Re-check moderation status on every request so a signed-in banned
+    // account cannot continue using the AI endpoint.
+    const restBase = supabaseUrl.endsWith("/") ? supabaseUrl.slice(0, -1) : supabaseUrl;
+    const profileResponse = await fetch(
+      restBase + "/rest/v1/profiles?id=eq." + encodeURIComponent(user.id) + "&select=is_banned",
+      { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } }
+    );
+    if (!profileResponse.ok) {
+      return res.status(503).json({ error: "Не удалось проверить статус аккаунта. Повторите попытку позже." });
+    }
+    const profiles = await profileResponse.json();
+    if (profiles[0] && profiles[0].is_banned) {
+      return res.status(403).json({ error: "Аккаунт ограничен администрацией KolorGram." });
+    }
+
+    // Persistent per-account throttling prevents excessive API usage.
+    const rateResponse = await fetch(restBase + "/rest/v1/rpc/kg_ai_check_rate_limit", {
+      method: "POST",
+      headers: {
+        apikey: supabaseKey,
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: "{}"
+    });
+    if (!rateResponse.ok) {
+      return res.status(503).json({ error: "Не настроено ограничение запросов Kolor AI. Выполните SUPABASE_HARDENING.sql." });
+    }
+    const rateAllowed = await rateResponse.json();
+    if (rateAllowed !== true) {
+      return res.status(429).json({ error: "Слишком много запросов Kolor AI. Попробуйте позже." });
+    }
+
     const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const message = String(body.message || "").trim();
     const imageData = typeof body.imageData === "string" ? body.imageData : "";
@@ -85,7 +118,6 @@ module.exports = async function handler(req, res) {
     }
     const reply = result.choices && result.choices[0] && result.choices[0].message && result.choices[0].message.content;
     if (!reply) return res.status(502).json({ error: "ИИ не вернул текстовый ответ." });
-    res.setHeader("X-KolorGram-User", user.id);
     return res.status(200).json({ reply: plainText(reply).slice(0, 12000) });
   } catch (error) {
     // Keep the technical cause in Vercel Function Logs; never log auth tokens or API keys.
