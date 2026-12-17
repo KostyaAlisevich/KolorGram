@@ -868,7 +868,7 @@ $("#modbody").addEventListener("click",async e=>{
  }
  if(e.target.id==="support-back")loadSupportCenter(isStaff());
  if(e.target.id==="admusers")showUsersAdmin();
- if(e.target.id==="admtickets")showTicketsAdmin();
+ if(e.target.id==="admtickets")loadSupportCenter(true);
  if(e.target.id==="admmod")showModeration();
  if(e.target.id==="admtools")showCreatorTools();
  if(e.target.id==="admaudit"){
@@ -899,12 +899,6 @@ $("#modbody").addEventListener("click",async e=>{
     if(error)return toast("Не удалось изменить блокировку: "+error.message);
     await loadRemoteUsers();logAction(next?"Пользователь заблокирован":"Блокировка снята",u.username);showUsersAdmin();toast(next?"Аккаунт заблокирован на сервере":"Блокировка снята на сервере");
    }
- }
- if(e.target.dataset.ticket){
-   const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticket);if(c){$("#modal").classList.add("hidden");if(!chats.some(x=>x.id===c.id))chats.push(c);openChat(c.id);toast("Вы отвечаете от имени KolorGram Поддержки")}
- }
- if(e.target.dataset.ticketstatus){
-   const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticketstatus);if(c){c.supportTicket.status=e.target.dataset.status;c.supportTicket.updatedAt=Date.now();save();logAction("Изменён статус обращения",String(c.id)+" → "+c.supportTicket.status);showTicketsAdmin()}
  }
  if(e.target.id==="issuewarn"){
    const targetId=$("#warnuser").value,reason=$("#warnreason").value.trim();if(!targetId||!reason)return toast("Укажите пользователя и причину");
