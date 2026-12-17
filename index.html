@@ -148,28 +148,58 @@ const withTimeout=(promise,ms,message)=>{let timer;return Promise.race([Promise.
 window.addEventListener("error",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка страницы: "+(e.message||"неизвестная ошибка");});
 window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка подключения: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
 $("#authform").onsubmit=async e=>{
- e.preventDefault();const f=new FormData(e.target),email=String(f.get("email")||"").trim().toLowerCase(),username=String(f.get("username")||"").trim().toLowerCase(),password=String(f.get("password")||"");
-  $("#autherr").textContent="Проверяем данные и подключаемся к KolorGram…";
- const submit=e.target.querySelector("button.primary");submit.disabled=true;submit.textContent="Подключение...";
+ e.preventDefault();
+ const f=new FormData(e.target);
+ const email=String(f.get("email")||"").trim().toLowerCase();
+ const username=String(f.get("username")||"").trim().toLowerCase();
+ const password=String(f.get("password")||"");
+ $("#autherr").textContent="Проверяем данные и подключаемся к KolorGram…";
+ const submit=e.target.querySelector("button.primary");
+ submit.disabled=true;submit.textContent="Подключение...";
  try{
   if(!supabaseClient)throw Error("Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.");
-  if(!email || !password)throw Error("Введите электронную почту и пароль.");
+  if(!email||!password)throw Error("Введите электронную почту и пароль.");
   if(mode==="register"){
    if(!/^[a-z0-9_]{3,24}$/.test(username))throw Error("Логин: от 3 до 24 символов, только латинские буквы, цифры и _.");
    if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
-   const displayName=String(f.get("displayName")).trim()||username;
+   const displayName=String(f.get("displayName")||"").trim()||username;
    if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
-   const {data,error}=await withTimeout(supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
+   $("#autherr").textContent="Создаём аккаунт…";
+   const {data,error}=await withTimeout(
+    supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}}),
+    15000,"Supabase не ответил при регистрации за 15 секунд."
+   );
    if(error)throw error;
-   if(data.session && data.user){await withTimeout(saveRemoteProfile(data.user,username,displayName),15000,"Регистрация прошла, но сохранение профиля не ответило за 15 секунд.");me=await withTimeout(loadRemoteProfile(data.user,{username,displayName}),15000,"Профиль не загрузился за 15 секунд.");localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="Профиль загружен. Открываем KolorGram…";await withTimeout(start(),25000,"Вход выполнен, но загрузка чатов занимает слишком долго.");}
-   else {$("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";}
+   if(data.session&&data.user){
+    await withTimeout(saveRemoteProfile(data.user,username,displayName),15000,"Регистрация прошла, но сохранение профиля не ответило за 15 секунд.");
+    me=await withTimeout(loadRemoteProfile(data.user,{username,displayName}),15000,"Профиль не загрузился за 15 секунд.");
+    localStorage.setItem(DB_KEY+"_session",String(me.id));
+    $("#autherr").textContent="Профиль загружен. Открываем KolorGram…";
+    await withTimeout(start(),25000,"Вход выполнен, но загрузка чатов занимает слишком долго.");
+   }else{
+    $("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";
+   }
   }else{
-   $("#autherr").textContent="Проверяем email и пароль в Supabase…";\n   const {data,error}=await withTimeout(supabaseClient.auth.signInWithPassword({email,password}),15000,"Supabase не ответил на запрос входа за 15 секунд. Проверьте интернет и повторите попытку.");if(error)throw error;
-   $("#autherr").textContent="Вход подтверждён. Загружаем профиль…";\n   me=await withTimeout(loadRemoteProfile(data.user),15000,"Вход подтверждён, но Supabase не ответил при загрузке профиля за 15 секунд.");if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
-   localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";await start();
+   $("#autherr").textContent="Проверяем email и пароль в Supabase…";
+   const {data,error}=await withTimeout(
+    supabaseClient.auth.signInWithPassword({email,password}),
+    15000,"Supabase не ответил на запрос входа за 15 секунд. Проверьте интернет и повторите попытку."
+   );
+   if(error)throw error;
+   $("#autherr").textContent="Вход подтверждён. Загружаем профиль…";
+   me=await withTimeout(loadRemoteProfile(data.user),15000,"Вход подтверждён, но Supabase не ответил при загрузке профиля за 15 секунд.");
+   if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
+   localStorage.setItem(DB_KEY+"_session",String(me.id));
+   $("#autherr").textContent="Профиль загружен. Открываем KolorGram…";
+   await withTimeout(start(),25000,"Вход выполнен, но загрузка чатов занимает слишком долго.");
   }
- }catch(x){const message=x?.message||String(x)||"Неизвестная ошибка авторизации";$("#autherr").textContent="Не удалось войти: "+message;console.error("KolorGram auth error:",x);}
- finally{submit.disabled=false;submit.textContent="Продолжить"}
+ }catch(x){
+  const message=x?.message||String(x)||"Неизвестная ошибка авторизации";
+  $("#autherr").textContent="Не удалось войти: "+message;
+  console.error("KolorGram auth error:",x);
+ }finally{
+  submit.disabled=false;submit.textContent="Продолжить";
+ }
 };
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
