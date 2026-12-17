@@ -179,16 +179,11 @@ function logAction(action, details=""){
   db.audit=db.audit.slice(0,300); save();
 }
 async function ensureCreatorAccount(){
-  let owner=db.users.find(u=>u.username==="creator");
-  if(!owner){
-    const salt=uid();
-    owner={id:db.nextUser++,username:"creator",displayName:"Создатель KolorGram",bio:"Официальный аккаунт создателя",passwordSalt:salt,passwordHash:await hashPassword("KolorGramCreator2026!",salt),theme:"violet",role:"creator",verified:true,createdAt:Date.now()};
-    db.users.push(owner); logAction("Создан аккаунт создателя","creator");
-  }else if(!owner.role){
-    // Never silently promote a pre-existing ordinary account.
-    owner.role="user";
-  }
-  db.creatorUserId=owner.id;
+  // Безопасность: больше не создаём публичный аккаунт создателя
+  // с заранее известным паролем. Роль создателя назначается вручную
+  // доверенным владельцем проекта через защищённую базу данных.
+  const owner=db.users.find(u=>u.role==="creator"&&u.verified===true);
+  db.creatorUserId=owner?.id||null;
   save();
 }
 function roleLabel(user){return ROLE_NAMES[roleOf(user)]||"Пользователь"}
@@ -809,7 +804,7 @@ $("#modbody").addEventListener("click",e=>{
    const subject=$("#support-subject").value.trim(),message=$("#support-message").value.trim();
    if(!subject||!message)return toast("Заполните тему и описание");
    e.target.disabled=true;
-   supabaseClient.rpc("kg_create_support_ticket",{p_subject:subject,p_message:message}).then(async({error})=>{
+   supabaseClient.from("support_tickets").insert({user_id:me.supabaseId,subject,message,status:"open"}).then(async({error})=>{
      if(error){toast("Не удалось отправить обращение: "+error.message);e.target.disabled=false;return}
      toast("Обращение отправлено");await loadSupportCenter(false);
    }).catch(err=>{toast(err.message);e.target.disabled=false});
@@ -819,7 +814,7 @@ $("#modbody").addEventListener("click",e=>{
    const ticketId=e.target.dataset.ticketId,message=$("#support-reply").value.trim();
    if(!message)return toast("Введите ответ");
    e.target.disabled=true;
-   supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:ticketId,p_message:message}).then(async({error})=>{
+   supabaseClient.from("support_replies").insert({ticket_id:ticketId,sender_id:me.supabaseId,message}).then(async({error})=>{
      if(error){toast("Не удалось отправить ответ: "+error.message);e.target.disabled=false;return}
      toast("Ответ отправлен");await openSupportThread(ticketId);
    }).catch(err=>{toast(err.message);e.target.disabled=false});
