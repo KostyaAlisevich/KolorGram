@@ -128,8 +128,8 @@ begin
       updated_at = now()
   where user_id = v_user_id;
 
-  insert into public.kg_coin_ledger (user_id, amount, reason, issued_by)
-  values (v_user_id, -v_product.price, 'Покупка: ' || v_product.name, null);
+  insert into public.kg_coin_ledger (user_id, actor_id, amount, reason)
+  values (v_user_id, null, -v_product.price, 'Покупка: ' || v_product.name);
 
   insert into public.kg_shop_purchases (user_id, product_id, product_name, price)
   values (v_user_id, v_product.id, v_product.name, v_product.price);
