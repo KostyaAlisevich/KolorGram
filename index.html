@@ -257,7 +257,7 @@ async function loadSupportCenter(staffView=false){
   if(!me?.supabaseId)return toast("Поддержка доступна после входа в аккаунт");
   const box=$("#modbody");if(box)box.dataset.view="support";
   let ticketQuery=supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
-  if(!staffView&&!isStaff())ticketQuery=ticketQuery.eq("user_id",me.supabaseId);
+  if(!staffView)ticketQuery=ticketQuery.eq("user_id",me.supabaseId);
   const {data:tickets,error}=await ticketQuery;
   if(error){toast("Не удалось загрузить обращения: "+error.message);return}
   const rows=(tickets||[]).map(t=>{
