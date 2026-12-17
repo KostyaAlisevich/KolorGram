@@ -341,12 +341,13 @@ async function start(){
   ensureStarterChats(me);
   if(me?.supabaseId)await ensureRemoteStarterChats();
   subscribeRemote();
- }catch(err){console.error("KolorGram startup:",err);throw new Error("Не удалось загрузить данные KolorGram: "+err.message)}
+ }catch(err){console.error("KolorGram startup:",err);window.kgStartupError=err;}
  
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
  $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());$("#myletter").textContent=(me.displayName||"K")[0].toUpperCase();
  refreshChats();loadStories();
+ if(window.kgStartupError){toast("Вы вошли в аккаунт, но данные пока не загрузились. Проверьте интернет и обновите страницу.");window.kgStartupError=null;}
 }
 function setAuthMode(next){mode=next;window.kgSwitchAuthMode(next);$("#email").placeholder="Электронная почта";}
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>setAuthMode(b.dataset.mode));
