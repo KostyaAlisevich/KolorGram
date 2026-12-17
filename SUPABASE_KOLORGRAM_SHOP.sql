@@ -1,6 +1,7 @@
 -- KOLORGRAM SHOP CATALOG
 -- Run after SUPABASE_COINS_AND_SUPPORT_CLOSE.sql.
 -- Does not delete existing user or coin data.
+-- Safe to run more than once.
 
 create table if not exists public.kg_shop_products (
   id uuid primary key default gen_random_uuid(),
@@ -22,6 +23,23 @@ create table if not exists public.kg_shop_purchases (
   price bigint not null check (price > 0),
   created_at timestamptz not null default now()
 );
+
+-- Keep updated_at current when the creator edits a product.
+create or replace function public.kg_shop_update_timestamp()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+drop trigger if exists kg_shop_products_updated on public.kg_shop_products;
+create trigger kg_shop_products_updated
+before update on public.kg_shop_products
+for each row execute function public.kg_shop_update_timestamp();
 
 alter table public.kg_shop_products enable row level security;
 alter table public.kg_shop_purchases enable row level security;
