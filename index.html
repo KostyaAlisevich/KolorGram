@@ -153,9 +153,9 @@ function persistUser(){const i=db.users.findIndex(x=>x.id===me.id);if(i>=0)db.us
 function userById(id){return db.users.find(x=>String(x.id)===String(id)||String(x.supabaseId)===String(id))}
 function directChatPeer(c){const myIds=new Set([String(me?.id),String(me?.supabaseId)]);const peerId=(c?.members||[]).find(x=>!myIds.has(String(x)));return peerId?userById(peerId):null}
 function chatTitle(c){if(c.supportChat)return "Поддержка KolorGram";if(c.title==="Kolor Bot")return "Kolor Bot";if(c.type==="direct"){const peer=directChatPeer(c);return peer?.displayName||"Личный чат"}return c.title}
-function visibleChats(){return db.chats.filter(c=>c.members.includes(me.id)&&!(c.type==="group"&&c.title==="Поддержка KolorGram"))}
+function visibleChats(){return db.chats.filter(c=>(c.members||[]).some(id=>String(id)===String(me?.id)||String(id)===String(me?.supabaseId))&&!(c.type==="group"&&c.title==="Поддержка KolorGram"))}
 function refreshChats(){chats=visibleChats();renderChats()}
-function unreadCount(c){return (c.messages||[]).filter(m=>m.sender_id!==me?.supabaseId&&!m.readByMe).length}
+function unreadCount(c){return (c.messages||[]).filter(m=>String(m.sender_id)!==String(me?.supabaseId)&&!m.readByMe).length}
 function chatPrefKey(c){return String(c?.id??"")}
 let chatPrefs={},chatPrefsOwner=null;
 function ensureChatPrefs(){const owner=String(me?.supabaseId||me?.id||"guest");if(owner===chatPrefsOwner)return;chatPrefsOwner=owner;try{chatPrefs=JSON.parse(localStorage.getItem("kolorgram_chat_prefs_"+owner)||"{}")||{}}catch(e){chatPrefs={}}}
@@ -189,12 +189,12 @@ async function ensureCreatorAccount(){
 function roleLabel(user){return ROLE_NAMES[roleOf(user)]||"Пользователь"}
 function canManageRoles(){return hasRole("creator","deputy")}
 function staffSupportId(){return db.users.find(u=>u.systemKey==="support")?.id}
-function ticketChats(){return db.chats.filter(c=>c.starterKey==="support"&&c.supportTicket)}
+function ticketChats(){return db.chats.filter(c=>c.supportChat&&c.supportTicket)}
 function renderAdminPanel(){
   if(!isStaff())return modal("Доступ запрещён","<p>Этот раздел доступен только сотрудникам KolorGram.</p>");
   const tickets=ticketChats().sort((a,b)=>(b.supportTicket.updatedAt||0)-(a.supportTicket.updatedAt||0));
   const users=db.users.filter(u=>!u.systemKey);
-  const stats={users:users.length,chats:db.chats.length,messages:db.chats.reduce((n,c)=>n+c.messages.length,0),tickets:tickets.filter(t=>t.supportTicket.status!=="closed").length};
+  const stats={users:users.length,chats:db.chats.filter(c=>c.remote).length,messages:db.chats.reduce((n,c)=>n+(c.messages?.length||0),0),tickets:db.chats.filter(c=>c.supportChat&&c.supportTicket?.status!=="closed").length};
   modal("Панель управления KolorGram",`
     <p>Вы вошли как <b>${esc(me.displayName)}</b> · <span class="rolepill">${esc(roleLabel(me))}</span></p>
     <div class="admin-grid">
@@ -294,11 +294,10 @@ function showModeration(){
 function showCreatorTools(){
   if(!hasRole("creator","deputy"))return toast("Только создатель или заместитель может открыть инструменты");
   modal("Инструменты создателя",`
-    <p>Объявление появится в официальном канале на этом устройстве.</p>
+    <p>Объявление будет опубликовано в общем официальном канале, если он создан и у вас есть права владельца или администратора.</p>
     <textarea id="broadcasttext" placeholder="Текст объявления"></textarea><button id="broadcast">📢 Опубликовать объявление</button>
-    <hr><p>Режим обслуживания: <b>${db.maintenance?"Включён":"Выключен"}</b></p><button id="maintoggle">${db.maintenance?"Выключить":"Включить"} режим обслуживания</button>
-    <hr><button id="exportbackup">⬇ Экспорт резервной копии</button><button id="importbackup">⬆ Импорт резервной копии</button><input id="backupfile" type="file" accept="application/json" hidden>
-    <p style="font-size:10px;color:#a99bb8">Резервная копия содержит локальные данные и хеши паролей. Не передавайте её посторонним.</p>
+    <hr><p style="font-size:11px;color:#b9abc8">Режим обслуживания и глобальная резервная копия пока не подключены к серверу.</p><button id="exportbackup">⬇ Экспорт локальных данных</button><button id="importbackup">⬆ Импорт резервной копии</button><input id="backupfile" type="file" accept="application/json" hidden>
+    <p style="font-size:10px;color:#a99bb8">Экспортируются только локальные данные браузера, не серверная база аккаунтов и переписок.</p>
   `);
 }
 
@@ -342,7 +341,7 @@ function ensureStarterChats(user){
 }
 
 async function start(){
- try{await loadRemoteUsers();await loadRemoteChats();subscribeRemote()}catch(err){toast("Не удалось загрузить общие чаты: "+err.message)}
+ try{await loadRemoteUsers();await loadRemoteChats();subscribeRemote()}catch(err){console.error("KolorGram startup:",err);throw new Error("Не удалось загрузить данные KolorGram: "+err.message)}
  ensureStarterChats(me);
  if(me?.supabaseId)await ensureRemoteStarterChats();
  if(db.maintenance && !isStaff()){$("#auth").classList.remove("hidden");$("#app").classList.add("hidden");$("#autherr").textContent="KolorGram временно находится на обслуживании. Попробуйте позже.";return}
@@ -392,7 +391,7 @@ async function loadRemoteChats(){
  const {data:members,error:meErr}=await supabaseClient.from("chat_members").select("chat_id,user_id,member_role,joined_at").eq("user_id",me.supabaseId);
  if(meErr)throw meErr;
  const ids=[...new Set((members||[]).map(x=>x.chat_id))];
- if(!ids.length){db.chats=[];refreshChats();return}
+ if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();return}
  const [{data:chatRows,error:cErr},{data:msgRows,error:mErr},{data:allMembers,error:cmErr}]=await Promise.all([
   supabaseClient.from("chats").select("id,title,type,created_by,created_at").in("id",ids).order("created_at"),
   supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at"),
@@ -412,14 +411,14 @@ async function loadRemoteChats(){
   if(!reactionError)for(const reaction of (reactionRows||[])){const chatMessages=byChat.get((msgRows||[]).find(x=>String(x.id)===String(reaction.message_id))?.chat_id)||[];const msg=chatMessages.find(x=>String(x.id)===String(reaction.message_id));if(msg){msg.reactions[reaction.emoji]=msg.reactions[reaction.emoji]||[];msg.reactions[reaction.emoji].push(reaction.user_id)}}
   else console.warn("KolorGram reactions:",reactionError.message);
  }
- db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),messages:byChat.get(c.id)||[],remote:true}));
+ db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),memberRoles:Object.fromEntries((allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>[String(m.user_id),m.member_role])),messages:byChat.get(c.id)||[],remote:true}));
  for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,3600);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();await loadSupportChats();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
 async function createRemoteChat(type,title,memberIds){
  const ids=[...new Set([me.supabaseId,...memberIds])];
  const dbType=type==="direct"?"private":type;
- const {data:chat,error}=await supabaseClient.from("chats").insert({type:dbType,title:title||null,created_by:me.supabaseId}).select("id,title,type,created_by,created_at").single();
+ const {data:chat,error}=await supabaseClient.from("chats").insert({type:dbType,title:title||null,created_by:me.supabaseId,is_public:type==="channel"}).select("id,title,type,created_by,created_at").single();
  if(error)throw error;
  const rows=ids.map(user_id=>({chat_id:chat.id,user_id,member_role:user_id===me.supabaseId?"owner":"member"}));
  const {error:memberError}=await supabaseClient.from("chat_members").insert(rows);
@@ -428,7 +427,7 @@ async function createRemoteChat(type,title,memberIds){
 }
 async function ensureRemoteStarterChats(){
  if(!me?.supabaseId)return;
- const starters=[{type:"group",title:"Kolor Bot"},{type:"channel",title:"KolorGram • Официальный канал"}];
+ const starters=[{type:"group",title:"Kolor Bot"}];
  let changed=false;
  for(const item of starters){
   if(db.chats.some(c=>c.title===item.title&&c.members.includes(me.supabaseId)))continue;
@@ -437,6 +436,17 @@ async function ensureRemoteStarterChats(){
   const {error:memberError}=await supabaseClient.from("chat_members").insert({chat_id:chat.id,user_id:me.supabaseId,member_role:"owner"});
   if(memberError){console.warn("Не удалось добавить участника стартового чата",memberError.message);continue}
   changed=true;
+ }
+ const {data:official,error:officialError}=await supabaseClient.from("chats").select("id").eq("type","channel").eq("title","KolorGram • Официальный канал").eq("is_public",true).limit(1).maybeSingle();
+ if(officialError)console.warn("Не удалось найти официальный канал:",officialError.message);
+ else if(official){
+  const {data:membership,error:membershipError}=await supabaseClient.from("chat_members").select("chat_id").eq("chat_id",official.id).eq("user_id",me.supabaseId).maybeSingle();
+  if(membershipError)console.warn("Не удалось проверить подписку на официальный канал:",membershipError.message);
+  else if(!membership){const {error:joinError}=await supabaseClient.from("chat_members").insert({chat_id:official.id,user_id:me.supabaseId,member_role:"member"});if(joinError)console.warn("Не удалось подписаться на официальный канал:",joinError.message);else changed=true;}
+ }else if(hasRole("creator")){
+  const {data:created,error:createError}=await supabaseClient.from("chats").insert({type:"channel",title:"KolorGram • Официальный канал",created_by:me.supabaseId,is_public:true}).select("id").single();
+  if(!createError){const {error:memberError}=await supabaseClient.from("chat_members").insert({chat_id:created.id,user_id:me.supabaseId,member_role:"owner"});if(!memberError)changed=true;else console.warn("Не удалось добавить владельца канала:",memberError.message);}
+  else console.warn("Не удалось создать официальный канал:",createError.message);
  }
  if(changed)await loadRemoteChats();
 }
@@ -465,7 +475,7 @@ async function addRealtimeMessage(row){
   chat.messages.push(msg);
   if(active?.id===chat.id)drawMsg(msg);
   refreshChats();
-  if(active?.id===chat.id&&msg.sender_id!==me.supabaseId)markChatRead(chat).catch(console.warn);
+  if(String(active?.id)===String(chat.id)&&String(msg.sender_id)!==String(me.supabaseId))markChatRead(chat).catch(console.warn);
  }
 }
 function subscribeRemote(){
@@ -543,7 +553,7 @@ async function startAudioCall(){
 }
 async function handleCallRow(payload){
  const row=payload?.new;if(!row)return;
- if(row.status==="ringing"&&row.receiver_id===me.supabaseId&&!activeCall&&!seenIncomingCalls.has(row.id)){
+ if(row.status==="ringing"&&row.receiver_id===me.supabaseId&&!seenIncomingCalls.has(row.id)){
   seenIncomingCalls.add(row.id);
   if(activeCall){await supabaseClient.from("calls").update({status:"missed",ended_at:new Date().toISOString()}).eq("id",row.id);return}
   activeCall={id:row.id,peerId:row.caller_id,caller:false,pendingIce:[]};
@@ -636,7 +646,7 @@ async function boot(){
  }catch(e){$("#autherr").textContent="Не удалось восстановить вход: "+(e.message||"ошибка Supabase");}
 }
 $("#staffpanel").onclick=renderAdminPanel;
-$("#logout").onclick=async()=>{try{await supabaseClient?.auth.signOut()}catch(e){}localStorage.removeItem(DB_KEY+"_session");me=null;active=null;location.reload()};
+$("#logout").onclick=async()=>{try{if(activeCall)await finishAudioCall("ended");if(recorder&&recorder.state!=="inactive")recorder.stop();await supabaseClient?.auth.signOut()}catch(e){}localStorage.removeItem(DB_KEY+"_session");if(me?.supabaseId)localStorage.removeItem("kolorgram_chat_prefs_"+me.supabaseId);localStorage.removeItem(DB_KEY);me=null;active=null;location.reload()};
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));renderChats()});
 function openChat(id){
  active=chats.find(x=>String(x.id)===String(id));if(!active)return;
@@ -670,6 +680,7 @@ async function sendMessage(body, fileData=null, fileName=""){
  if(!chat)return false;
  if(chat.supportChat)return await sendSupportChatMessage(body,chat);
  if(!chat.remote){toast("Этот чат ещё не синхронизирован. Создайте общий чат.");return false}
+ if(chat.type==="channel"&&!["owner","admin"].includes(chat.memberRoles?.[String(me.supabaseId)])){toast("В этом канале могут писать только владелец и администраторы.");return false}
  let filePath=null,kind="text";
  if(fileData){
   try{
@@ -699,7 +710,7 @@ async function saveKolorBotReply(chatId,answer){
 async function requestKolorBotReply(message,imageData=null,chatId=active?.id){
  const {data:{session}}=await supabaseClient.auth.getSession();
  if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
- const history=(db.chats.find(c=>String(c.id)===String(chatId))?.messages||[]).slice(-12).filter(m=>m.message_type!=="file"&&m.message_type!=="voice").map(m=>({role:m.message_type==="bot"?"assistant":"user",content:String(m.body||"").slice(0,4000)})).filter(x=>x.content);const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history,imageData})});
+ const history=(db.chats.find(c=>String(c.id)===String(chatId))?.messages||[]).slice(-13).filter(m=>m.message_type!=="file"&&m.message_type!=="voice").map(m=>({role:m.message_type==="bot"?"assistant":"user",content:String(m.body||"").slice(0,4000)})).filter((x,i,a)=>x.content&&!(i===a.length-1&&x.role==="user"&&x.content===String(message||"").trim())).slice(-12);const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history,imageData})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(result.error||"Kolor AI: ошибка сервера ("+response.status+")");
  if(!result.reply)throw Error("Kolor AI не вернул ответ.");
@@ -833,7 +844,7 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="admtools")showCreatorTools();
  if(e.target.id==="admaudit"){
    const rows=db.audit.slice(0,100).map(a=>`<div class="admin-row"><b>${esc(a.action)}</b><br>${esc(a.actor)} · ${new Date(a.at).toLocaleString()}<br>${esc(a.details)}</div>`).join("");
-   modal("Журнал действий",rows||"<p>Журнал пока пуст.</p>");
+   modal("Локальный журнал действий",`<p style="font-size:11px;color:#b9abc8">Этот журнал хранится только в браузере и не является общим серверным аудитом.</p>${rows||"<p>Журнал пока пуст.</p>"}`);
  }
  if(e.target.dataset.setrole){
    if(!canManageRoles())return toast("Недостаточно прав");
@@ -844,10 +855,10 @@ $("#modbody").addEventListener("click",async e=>{
    toast("Нельзя менять локальные роли аккаунтов Supabase");
  }
  if(e.target.dataset.verify){
-   const u=userById(Number(e.target.dataset.verify));if(u){u.verified=!u.verified;persistUser();logAction(u.verified?"Подтверждён профиль":"Снята отметка",u.username);showUsersAdmin()}
+   const u=userById(e.target.dataset.verify);if(u){u.verified=!u.verified;persistUser();logAction(u.verified?"Подтверждён профиль":"Снята отметка",u.username);showUsersAdmin()}
  }
  if(e.target.dataset.ban){
-   const u=userById(Number(e.target.dataset.ban));if(u){if(u.id===db.creatorUserId)return toast("Нельзя блокировать создателя");u.banned=!u.banned;persistUser();logAction(u.banned?"Пользователь заблокирован":"Пользователь разблокирован",u.username);showUsersAdmin()}
+   const u=userById(e.target.dataset.ban);if(u){if(u.id===db.creatorUserId)return toast("Нельзя блокировать создателя");u.banned=!u.banned;persistUser();logAction(u.banned?"Пользователь заблокирован":"Пользователь разблокирован",u.username);showUsersAdmin()}
  }
  if(e.target.dataset.ticket){
    const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticket);if(c){$("#modal").classList.add("hidden");if(!chats.some(x=>x.id===c.id))chats.push(c);openChat(c.id);toast("Вы отвечаете от имени KolorGram Поддержки")}
@@ -856,19 +867,16 @@ $("#modbody").addEventListener("click",async e=>{
    const c=db.chats.find(x=>String(x.id)===e.target.dataset.ticketstatus);if(c){c.supportTicket.status=e.target.dataset.status;c.supportTicket.updatedAt=Date.now();save();logAction("Изменён статус обращения",String(c.id)+" → "+c.supportTicket.status);showTicketsAdmin()}
  }
  if(e.target.id==="issuewarn"){
-   const u=userById(Number($("#warnuser").value)),reason=$("#warnreason").value.trim();if(!u||!reason)return toast("Укажите пользователя и причину");
+   const u=userById($("#warnuser").value),reason=$("#warnreason").value.trim();if(!u||!reason)return toast("Укажите пользователя и причину");
    u.warns=u.warns||[];u.warns.push({reason,by:me.id,at:Date.now()});persistUser();logAction("Выдано предупреждение",u.username+": "+reason);showModeration();toast("Предупреждение выдано");
  }
  if(e.target.id==="broadcast"){
    const body=$("#broadcasttext").value.trim();if(!body)return toast("Введите текст объявления");
-   const channel=db.chats.find(c=>c.starterKey==="official");if(!channel)return toast("Официальный канал не найден");
-   channel.messages.push({id:db.nextMessage++,sender_id:channel.members.find(id=>userById(id)?.systemKey==="official"),body:"📢 "+body,created_at:Date.now(),reactions:{}});
-   save();logAction("Опубликовано объявление",body.slice(0,100));toast("Объявление опубликовано");
+   const channel=db.chats.find(c=>c.type==="channel"&&c.title==="KolorGram • Официальный канал"&&["owner","admin"].includes(c.memberRoles?.[String(me.supabaseId)]));if(!channel)return toast("У вас нет прав публикации в официальном канале.");
+   const {data:row,error}=await supabaseClient.from("messages").insert({chat_id:channel.id,sender_id:me.supabaseId,content:"📢 "+body,message_type:"text"}).select("id,chat_id,sender_id,content,message_type,created_at").single();if(error)return toast("Не удалось опубликовать: "+error.message);
+   const msg={id:row.id,chat_id:row.chat_id,sender_id:row.sender_id,body:row.content,created_at:row.created_at,message_type:row.message_type,reactions:{},remote:true};channel.messages.push(msg);if(String(active?.id)===String(channel.id))drawMsg(msg);refreshChats();logAction("Опубликовано объявление",body.slice(0,100));toast("Объявление опубликовано");
  }
- if(e.target.id==="maintoggle"){
-   if(!hasRole("creator","deputy"))return toast("Недостаточно прав");
-   db.maintenance=!db.maintenance;save();logAction("Изменён режим обслуживания",db.maintenance?"Включён":"Выключен");showCreatorTools();
- }
+ if(e.target.id==="maintoggle"){toast("Глобальный режим обслуживания ещё не подключён к серверу")}
  if(e.target.id==="exportbackup"){
    const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="kolorgram-backup.json";a.click();URL.revokeObjectURL(url);logAction("Экспорт резервной копии");
  }
@@ -877,8 +885,8 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="makegroup"){const t=prompt("Название группы");if(!t)return;createRemoteChat("group",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать группу: "+err.message))}
  if(e.target.id==="makechannel"){const t=prompt("Название канала");if(!t)return;createRemoteChat("channel",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать канал: "+err.message))}
  if(e.target.id==="newdirect"){const q=prompt("Введите логин пользователя KolorGram");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.supabaseId&&x.supabaseId!==me.supabaseId);if(!peer){toast("Пользователь не найден. Попробуйте обновить список пользователей.");return}const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(peer.supabaseId));$("#modal").classList.add("hidden");if(existing){refreshChats();openChat(existing.id)}else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast("Не удалось создать чат: "+err.message))}
- if(e.target.id==="discover"){const publicChats=db.chats.filter(c=>c.type==="channel");$("#modbody").innerHTML=publicChats.map(c=>`<p>${esc(c.title)} ${c.members.includes(me.id)?"(вы подписаны)":`<button data-join="${c.id}">Подписаться</button>`}</p>`).join("")||"Каналов пока нет"}
- if(e.target.dataset.join){const c=db.chats.find(x=>String(x.id)===e.target.dataset.join);if(c&&!c.members.includes(me.id))c.members.push(me.id);save();refreshChats();toast("Вы подписались на канал")}
+ if(e.target.id==="discover"){const box=$("#modbody");box.innerHTML="<p>Загружаем публичные каналы…</p>";supabaseClient.from("chats").select("id,title,created_by").eq("type","channel").eq("is_public",true).order("created_at",{ascending:false}).then(async({data,error})=>{if(error){toast("Не удалось найти каналы: "+error.message);return}const {data:members}=await supabaseClient.from("chat_members").select("chat_id").eq("user_id",me.supabaseId).in("chat_id",(data||[]).map(c=>c.id).length?(data||[]).map(c=>c.id):["00000000-0000-0000-0000-000000000000"]);const joined=new Set((members||[]).map(x=>String(x.chat_id)));box.innerHTML=(data||[]).map(c=>`<div class="admin-row"><b>${esc(c.title)}</b><br>${joined.has(String(c.id))?"<span>Вы подписаны</span>":`<button data-join="${esc(c.id)}">Подписаться</button>`}</div>`).join("")||"Публичных каналов пока нет."})}
+ if(e.target.dataset.join){const chatId=e.target.dataset.join;const {error}=await supabaseClient.from("chat_members").insert({chat_id:chatId,user_id:me.supabaseId,member_role:"member"});if(error){if(error.code==="23505"){toast("Вы уже подписаны на этот канал")}else toast("Не удалось подписаться: "+error.message);return}await loadRemoteChats();openChat(chatId);toast("Вы подписались на канал")}
  if(e.target.id==="group-manage"||e.target.id==="group-members-refresh"||e.target.id==="group-members-retry"){if(active?.type==="group")openGroupMembers()}
  if(e.target.dataset.groupAdmin){const target=e.target.dataset.groupAdmin,make=e.target.dataset.makeAdmin==="true";groupModerationAction("kg_group_set_admin",{p_chat_id:active.id,p_user_id:target,p_make_admin:make},make?"Администратор назначен":"Права администратора сняты")}
  if(e.target.dataset.groupKick){const target=e.target.dataset.groupKick;if(confirm("Исключить этого участника из группы?"))groupModerationAction("kg_group_kick",{p_chat_id:active.id,p_user_id:target},"Участник исключён")}
@@ -1022,7 +1030,7 @@ async function askKolorAI(){
  finally{button.disabled=false;button.textContent="Отправить";input.focus()}
 }
 function panels(which){
- if(which==="ai")modal("Kolor AI",`<div id="ai-log" style="display:flex;flex-direction:column;gap:9px;max-height:48dvh;overflow:auto;padding:4px 0"><p style="color:#aa9db8;font-size:12px">Привет! Я Kolor AI. Задай вопрос — отвечу прямо здесь.</p></div><textarea id="aiprompt" maxlength="4000" placeholder="Напишите сообщение..."></textarea><button id="askai">Отправить</button><p id="aianswer" style="font-size:12px;color:#ffb4c4"></p>`);
+ if(which==="ai"){kolorAIHistory=[];modal("Kolor AI",`<div id="ai-log" style="display:flex;flex-direction:column;gap:9px;max-height:48dvh;overflow:auto;padding:4px 0"><p style="color:#aa9db8;font-size:12px">Привет! Я Kolor AI. Задай вопрос — отвечу прямо здесь.</p></div><textarea id="aiprompt" maxlength="4000" placeholder="Напишите сообщение..."></textarea><button id="askai">Отправить</button><p id="aianswer" style="font-size:12px;color:#ffb4c4"></p>`);}
  if(which==="theme")modal("Темы",`<select id="theme"><option value="violet">Фиолетовая</option><option value="midnight">Ночная</option><option value="ocean">Океан</option><option value="rose">Розовая</option></select><button id="savetheme">Применить</button>`);
 }
 boot();
