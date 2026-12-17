@@ -6,9 +6,10 @@ alter table public.chat_members
 
 create or replace function public.kg_group_members(p_chat_id uuid)
 returns table(user_id uuid, username text, display_name text, member_role text, is_muted boolean, muted_until timestamptz, joined_at timestamptz)
-language plpgsql security definer set search_path=public
+language plpgsql security definer set search_path=pg_catalog, public
 as $$
 begin
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   if not exists(select 1 from public.chat_members cm where cm.chat_id=p_chat_id and cm.user_id=auth.uid()) then
     raise exception 'Вы не состоите в этой группе';
   end if;
@@ -26,7 +27,7 @@ end;
 $$;
 
 create or replace function public.kg_group_set_admin(p_chat_id uuid,p_user_id uuid,p_make_admin boolean)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare v_actor_role text; v_target_role text;
 begin
@@ -42,10 +43,12 @@ end;
 $$;
 
 create or replace function public.kg_group_kick(p_chat_id uuid,p_user_id uuid)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare v_actor_role text; v_target_role text;
 begin
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
+  if not exists(select 1 from public.chats c where c.id=p_chat_id and c.type='group') then raise exception 'Это не групповой чат'; end if;
   select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
   if coalesce(v_actor_role,'') not in ('owner','admin') then raise exception 'Недостаточно прав'; end if;
   select member_role into v_target_role from public.chat_members where chat_id=p_chat_id and user_id=p_user_id;
@@ -59,12 +62,14 @@ end;
 $$;
 
 create or replace function public.kg_group_mute(p_chat_id uuid,p_user_id uuid,p_minutes integer)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare v_actor_role text; v_target_role text;
 begin
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
+  if not exists(select 1 from public.chats c where c.id=p_chat_id and c.type='group') then raise exception 'Это не групповой чат'; end if;
   select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
-  if v_actor_role not in ('owner','admin') then raise exception 'Недостаточно прав'; end if;
+  if coalesce(v_actor_role,'') not in ('owner','admin') then raise exception 'Недостаточно прав'; end if;
   select member_role into v_target_role from public.chat_members where chat_id=p_chat_id and user_id=p_user_id;
   if not found then raise exception 'Участник не найден'; end if;
   if v_target_role='owner' or (v_target_role='admin' and v_actor_role<>'owner') then
@@ -83,13 +88,14 @@ end;
 $$;
 
 create or replace function public.kg_group_invite(p_chat_id uuid,p_user_id uuid)
-returns void language plpgsql security definer set search_path=public
+returns void language plpgsql security definer set search_path=pg_catalog, public
 as $$
 declare v_actor_role text;
 begin
-  select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
-  if v_actor_role not in ('owner','admin') then raise exception 'Приглашать участников могут только владелец и администраторы'; end if;
+  if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   if not exists(select 1 from public.chats c where c.id=p_chat_id and c.type='group') then raise exception 'Это не групповой чат'; end if;
+  select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
+  if coalesce(v_actor_role,'') not in ('owner','admin') then raise exception 'Приглашать участников могут только владелец и администраторы'; end if;
   insert into public.chat_members(chat_id,user_id,member_role)
     values(p_chat_id,p_user_id,'member') on conflict(chat_id,user_id) do nothing;
 end;
@@ -97,7 +103,7 @@ $$;
 
 -- Запрет отправки сообщений участником, пока действует мут.
 create or replace function public.kg_block_muted_group_message()
-returns trigger language plpgsql security definer set search_path=public
+returns trigger language plpgsql security definer set search_path=pg_catalog, public
 as $$
 begin
   if exists(
@@ -114,6 +120,13 @@ $$;
 drop trigger if exists kg_block_muted_group_message on public.messages;
 create trigger kg_block_muted_group_message before insert on public.messages
 for each row execute function public.kg_block_muted_group_message();
+
+revoke all on function public.kg_group_members(uuid) from public, anon;
+revoke all on function public.kg_group_set_admin(uuid,uuid,boolean) from public, anon;
+revoke all on function public.kg_group_kick(uuid,uuid) from public, anon;
+revoke all on function public.kg_group_mute(uuid,uuid,integer) from public, anon;
+revoke all on function public.kg_group_invite(uuid,uuid) from public, anon;
+revoke all on function public.kg_block_muted_group_message() from public, anon;
 
 grant execute on function public.kg_group_members(uuid) to authenticated;
 grant execute on function public.kg_group_set_admin(uuid,uuid,boolean) to authenticated;
