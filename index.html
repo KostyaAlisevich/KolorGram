@@ -181,10 +181,8 @@ function logAction(action, details=""){
 
 function roleLabel(user){return ROLE_NAMES[roleOf(user)]||"Пользователь"}
 function canManageRoles(){return hasRole("creator","deputy")}
-function ticketChats(){return db.chats.filter(c=>c.supportChat&&c.supportTicket)}
 function renderAdminPanel(){
   if(!isStaff())return modal("Доступ запрещён","<p>Этот раздел доступен только сотрудникам KolorGram.</p>");
-  const tickets=ticketChats().sort((a,b)=>(b.supportTicket.updatedAt||0)-(a.supportTicket.updatedAt||0));
   const users=db.users.filter(u=>!u.systemKey);
   const stats={users:users.length,chats:db.chats.filter(c=>c.remote).length,messages:db.chats.reduce((n,c)=>n+(c.messages?.length||0),0),tickets:db.chats.filter(c=>c.supportChat&&c.supportTicket?.status!=="closed").length};
   modal("Панель управления KolorGram",`
@@ -210,10 +208,7 @@ function showUsersAdmin(){
     </div>`).join("");
   modal("Пользователи и роли",rows||"<p>Пользователей пока нет.</p>");
 }
-async function showTicketsAdmin(){
-  if(!isStaff())return;
-  return loadSupportCenter(true);
-}
+
 async function loadSupportChats(){
  if(!me?.supabaseId)return;
  let query=supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
