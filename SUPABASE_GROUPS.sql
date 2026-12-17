@@ -30,8 +30,9 @@ returns void language plpgsql security definer set search_path=public
 as $$
 declare v_actor_role text; v_target_role text;
 begin
+  if not exists(select 1 from public.chats c where c.id=p_chat_id and c.type='group') then raise exception 'Это не групповой чат'; end if;
   select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
-  if v_actor_role <> 'owner' then raise exception 'Назначать и снимать администраторов может только владелец группы'; end if;
+  if coalesce(v_actor_role,'') <> 'owner' then raise exception 'Назначать и снимать администраторов может только владелец группы'; end if;
   select member_role into v_target_role from public.chat_members where chat_id=p_chat_id and user_id=p_user_id;
   if not found then raise exception 'Участник не найден'; end if;
   if v_target_role='owner' then raise exception 'Нельзя изменить владельца группы'; end if;
@@ -46,7 +47,7 @@ as $$
 declare v_actor_role text; v_target_role text;
 begin
   select member_role into v_actor_role from public.chat_members where chat_id=p_chat_id and user_id=auth.uid();
-  if v_actor_role not in ('owner','admin') then raise exception 'Недостаточно прав'; end if;
+  if coalesce(v_actor_role,'') not in ('owner','admin') then raise exception 'Недостаточно прав'; end if;
   select member_role into v_target_role from public.chat_members where chat_id=p_chat_id and user_id=p_user_id;
   if not found then raise exception 'Участник не найден'; end if;
   if v_target_role='owner' or (v_target_role='admin' and v_actor_role<>'owner') then
