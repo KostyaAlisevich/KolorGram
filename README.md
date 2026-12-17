@@ -9,6 +9,7 @@ KolorGram is a mobile-first messaging web app built with a single `index.html`, 
 - Realtime message delivery, typing indicators, read receipts, and reactions.
 - Private chat attachments and profile avatar/cover uploads.
 - Support tickets and replies.
+- Gift catalog, coin-based gift sending, private/public gift visibility, and profile gift collections (requires `SUPABASE_GIFTS.sql`).
 - Group member lists, admin assignment, invitations, kick and mute controls.
 - Public channel discovery and subscriptions.
 - Audio calls using WebRTC and Supabase signaling (network-dependent; a TURN server may be required for some mobile networks).
@@ -28,8 +29,9 @@ Run these SQL files in Supabase Dashboard → SQL Editor, in this order. Existin
 5. `SUPABASE_HARDENING.sql`
 6. `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`
 7. `SUPABASE_KOLORGRAM_SHOP.sql`
+8. `SUPABASE_GIFTS.sql`
 
-The coins/support-close migration requires `SUPABASE_SUPPORT.sql` and the base profile/support tables. The shop migration requires `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`. The hardening migration expects the existing base tables used by the app: `profiles`, `chats`, `chat_members`, `messages`, `message_reads`, `message_reactions`, `calls`, `call_signals`, `support_tickets`, and `support_replies`. It creates the message read-receipt and reaction tables if missing, adds public/official-channel flags, configures the private attachments bucket, installs RLS policies, server-side role/moderation functions, an AI rate-limit table, and Realtime publication entries. It does not drop application tables or message data.
+The coins/support-close migration requires `SUPABASE_SUPPORT.sql` and the base profile/support tables. The shop migration requires `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`. The gifts migration also requires the coin balances and ledger tables from `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`. The hardening migration expects the existing base tables used by the app: `profiles`, `chats`, `chat_members`, `messages`, `message_reads`, `message_reactions`, `calls`, `call_signals`, `support_tickets`, and `support_replies`. It creates the message read-receipt and reaction tables if missing, adds public/official-channel flags, configures the private attachments bucket, installs RLS policies, server-side role/moderation functions, an AI rate-limit table, and Realtime publication entries. It does not drop application tables or message data.
 
 If a migration fails, stop and inspect the exact SQL error before continuing. Do not disable RLS or expose a Supabase service-role/secret key in the browser.
 
