@@ -347,9 +347,13 @@ function ensureStarterChats(user){
 }
 
 async function start(){
- try{await loadRemoteUsers();await loadRemoteChats();subscribeRemote()}catch(err){console.error("KolorGram startup:",err);throw new Error("Не удалось загрузить данные KolorGram: "+err.message)}
- ensureStarterChats(me);
- if(me?.supabaseId)await ensureRemoteStarterChats();
+ try{
+  await loadRemoteUsers();
+  await loadRemoteChats();
+  ensureStarterChats(me);
+  if(me?.supabaseId)await ensureRemoteStarterChats();
+  subscribeRemote();
+ }catch(err){console.error("KolorGram startup:",err);throw new Error("Не удалось загрузить данные KolorGram: "+err.message)}
  
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
@@ -551,8 +555,9 @@ async function setupAudioPeer(){
  };
  pc.onconnectionstatechange=()=>{
   if(!activeCall)return;
-  if(pc.connectionState==="connected"){$("#call-status")&&($("#call-status").textContent="Соединение установлено")}
-  if(["failed","disconnected"].includes(pc.connectionState)){$("#call-status")&&($("#call-status").textContent="Связь прервана или не установлена")}
+  if(pc.connectionState==="connected"){if(activeCall){activeCall.connected=true;if(activeCall.ringTimer)clearTimeout(activeCall.ringTimer);activeCall.ringTimer=null}if($("#call-status"))$("#call-status").textContent="Соединение установлено"}
+  if(pc.connectionState==="failed"){if($("#call-status"))$("#call-status").textContent="Не удалось установить соединение";finishAudioCall("failed")}
+  else if(pc.connectionState==="disconnected"){$("#call-status")&&($("#call-status").textContent="Связь прервана или не установлена")}
  };
  return pc;
 }
@@ -565,7 +570,7 @@ async function startAudioCall(){
  try{
   const {data:row,error}=await supabaseClient.from("calls").insert({caller_id:me.supabaseId,receiver_id:peerId,status:"ringing"}).select("*").single();
   if(error)throw error;
-  activeCall={id:row.id,peerId,caller:true,pendingIce:[]};
+  activeCall={id:row.id,peerId,caller:true,pendingIce:[],ringTimer:setTimeout(()=>{if(activeCall?.id===row.id&&!activeCall.connected)finishAudioCall("missed")},45000)};
   callPanel("Аудиозвонок",`<p>Вызов: <b>${esc(callPeerName(peerId))}</b></p><p id="call-status">Вызов пользователя…</p><button id="call-end">Отменить звонок</button>`);
   await setupAudioPeer();
   const offer=await activeCall.pc.createOffer();
@@ -623,6 +628,7 @@ async function finishAudioCall(status="ended"){
  await cleanupAudioCall();
 }
 async function cleanupAudioCall(){
+ if(activeCall?.ringTimer)clearTimeout(activeCall.ringTimer);
  if(activeCall?.pc){activeCall.pc.ontrack=null;activeCall.pc.close()}
  if(activeCall?.localStream)activeCall.localStream.getTracks().forEach(t=>t.stop());
  activeCall=null;
