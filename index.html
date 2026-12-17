@@ -319,19 +319,20 @@ async function startAudioCall(){
  try{
   const {data:row,error}=await supabaseClient.from("calls").insert({caller_id:me.supabaseId,receiver_id:peerId,status:"ringing"}).select("*").single();
   if(error)throw error;
-  activeCall={id:row.id,peerId,caller:true};
+  activeCall={id:row.id,peerId,caller:true,pendingIce:[]};
   callPanel("Аудиозвонок",`<p>Вызов: <b>${esc(callPeerName(peerId))}</b></p><p id="call-status">Вызов пользователя…</p><button id="call-end">Отменить звонок</button>`);
   await setupAudioPeer();
   const offer=await activeCall.pc.createOffer();
   await activeCall.pc.setLocalDescription(offer);
-  await sendCallSignal("offer",offer);
+  await sendCallSignal("offer",offer.toJSON?offer.toJSON():{type:offer.type,sdp:offer.sdp});
  }catch(err){toast("Не удалось начать звонок: "+err.message);await finishAudioCall("failed")}
 }
 async function handleCallRow(payload){
  const row=payload?.new;if(!row)return;
  if(row.status==="ringing"&&row.receiver_id===me.supabaseId&&!activeCall&&!seenIncomingCalls.has(row.id)){
   seenIncomingCalls.add(row.id);
-  activeCall={id:row.id,peerId:row.caller_id,caller:false};
+  if(activeCall){await supabaseClient.from("calls").update({status:"missed",ended_at:new Date().toISOString()}).eq("id",row.id);return}
+  activeCall={id:row.id,peerId:row.caller_id,caller:false,pendingIce:[]};
   callPanel("Входящий аудиозвонок",`<p>Звонит: <b>${esc(callPeerName(row.caller_id))}</b></p><button id="call-accept">Принять</button><button id="call-reject">Отклонить</button>`);
  }
  if(activeCall?.id===row.id&&["rejected","ended","missed","cancelled","failed"].includes(row.status)){
@@ -346,9 +347,10 @@ async function handleCallSignal(signal){
  try{
   if(signal.signal_type==="answer"&&activeCall.caller&&activeCall.pc){
    await activeCall.pc.setRemoteDescription(new RTCSessionDescription(signal.payload));
+   for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
    if($("#call-status"))$("#call-status").textContent="Подключение…";
   }else if(signal.signal_type==="ice_candidate"&&activeCall.pc&&signal.payload){
-   await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
+   if(!activeCall.pc.remoteDescription){activeCall.pendingIce=activeCall.pendingIce||[];activeCall.pendingIce.push(signal.payload)}else await activeCall.pc.addIceCandidate(new RTCIceCandidate(signal.payload));
   }
  }catch(err){toast("Ошибка соединения: "+err.message)}
 }
@@ -363,8 +365,9 @@ async function acceptAudioCall(){
   const {data:offers,error}=await supabaseClient.from("call_signals").select("*").eq("call_id",id).eq("signal_type","offer").order("created_at",{ascending:true}).limit(1);
   if(error)throw error;if(!offers?.length)throw Error("Предложение звонка не найдено");
   await activeCall.pc.setRemoteDescription(new RTCSessionDescription(offers[0].payload));
+  for(const candidate of activeCall.pendingIce||[])await activeCall.pc.addIceCandidate(new RTCIceCandidate(candidate));activeCall.pendingIce=[];
   const answer=await activeCall.pc.createAnswer();await activeCall.pc.setLocalDescription(answer);
-  await sendCallSignal("answer",answer);
+  await sendCallSignal("answer",answer.toJSON?answer.toJSON():{type:answer.type,sdp:answer.sdp});
  }catch(err){toast("Не удалось принять звонок: "+err.message);await finishAudioCall("failed")}
 }
 async function finishAudioCall(status="ended"){
