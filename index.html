@@ -656,10 +656,10 @@ function startTypingChannel(chat){if(typingChannel){supabaseClient.removeChannel
 function sendTypingState(typing){if(!typingChannel)return;const now=Date.now();if(typing&&now-lastTypingSent<800)return;lastTypingSent=now;typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:me.supabaseId,typing:!!typing}}).catch(()=>{})}
 function drawMsg(m){
  const el=$("#messages");if(el.querySelector(`[data-id="${m.id}"]`))return;
- const own=String(m.sender_id)===String(me.id)||String(m.sender_id)===String(me.supabaseId),d=document.createElement("div");d.className="msg "+(own?"mine":"");d.dataset.id=m.id;
+ const isBotMessage=m.message_type==="bot",own=!isBotMessage&&(String(m.sender_id)===String(me.id)||String(m.sender_id)===String(me.supabaseId)),d=document.createElement("div");d.className="msg "+(own?"mine":"");d.dataset.id=m.id;
  const imageFile=/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(m.fileName||"");
  const attachment=m.fileHref?(m.message_type==="voice"?`<div class="voice-attachment"><span>🎙</span><div><b>Голосовое сообщение</b><audio controls preload="metadata" src="${esc(m.fileHref)}"></audio></div><a href="${esc(m.fileHref)}" download="${esc(m.fileName||"voice.webm")}" title="Скачать">↓</a></div>`:imageFile?`<div class="photo-attachment"><button type="button" class="photo-preview" aria-label="Открыть фото в KolorGram"><img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" loading="lazy"></button><a class="attachment-download" href="${esc(m.fileHref)}" download="${esc(m.fileName||"photo")}">↓ Скачать фото</a></div>`:`<a href="${esc(m.fileHref)}" target="_blank" rel="noopener" download="${esc(m.fileName||"file")}">📎 ${esc(m.fileName||"Скачать файл")}</a>`):"";
- d.innerHTML=`${!own?`<b>${esc((userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь"))}</b><br>`:""}${m.body&&m.message_type!=="voice"?`<span>${esc(m.body)}</span>`:""}${attachment?`<div class="message-attachment">${attachment}</div>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}${own&&m.remote?` <span class="msg-read ${m.readByOther?"seen":""}" title="${m.readByOther?"Прочитано":"Отправлено"}">${m.readByOther?"✓✓":"✓"}</span>`:""}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
+ d.innerHTML=`${!own?`<b>${isBotMessage?"Kolor Bot":(userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь")}</b><br>`:""}${m.body&&m.message_type!=="voice"?`<span>${esc(m.body)}</span>`:""}${attachment?`<div class="message-attachment">${attachment}</div>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}${own&&m.remote?` <span class="msg-read ${m.readByOther?"seen":""}" title="${m.readByOther?"Прочитано":"Отправлено"}">${m.readByOther?"✓✓":"✓"}</span>`:""}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}</div>`;
  el.append(d);const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=async()=>{
    const emoji=b.dataset.react;
    if(m.remote&&m.id&&me?.supabaseId){
@@ -695,7 +695,7 @@ async function sendMessage(body, fileData=null, fileName=""){
 async function requestKolorBotReply(message,imageData=null){
  const {data:{session}}=await supabaseClient.auth.getSession();
  if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
- const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history:[],imageData})});
+ const history=(active?.messages||[]).slice(-12).filter(m=>m.message_type!=="file"&&m.message_type!=="voice").map(m=>({role:m.message_type==="bot"?"assistant":"user",content:String(m.body||"").slice(0,4000)})).filter(x=>x.content);const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history,imageData})});
  const result=await response.json().catch(()=>({}));
  if(!response.ok)throw Error(result.error||"Kolor AI: ошибка сервера ("+response.status+")");
  if(!result.reply)throw Error("Kolor AI не вернул ответ.");
@@ -719,10 +719,11 @@ $("#send").onsubmit=async e=>{
   const answer=await requestKolorBotReply(body);
   pending.remove();
   if(active?.id!==chatId)return;
-  const bubble=document.createElement("div");
-  bubble.textContent=answer;
-  bubble.style.cssText="align-self:flex-start;max-width:85%;padding:10px 13px;margin:4px 0;border-radius:13px;background:#241d2e;color:#fff;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere";
-  log.appendChild(bubble);log.scrollTop=log.scrollHeight;
+  const {data:saved,error:saveError}=await supabaseClient.from("messages").insert({chat_id:chatId,sender_id:me.supabaseId,content:answer,message_type:"bot"}).select("id,chat_id,sender_id,content,message_type,created_at").single();
+  if(saveError)throw Error("Ответ готов, но не удалось сохранить его в чате: "+saveError.message);
+  const botMessage={id:saved.id,chat_id:saved.chat_id,sender_id:saved.sender_id,body:saved.content,message_type:"bot",created_at:saved.created_at,reactions:{},remote:true};
+  const target=db.chats.find(c=>String(c.id)===String(chatId));if(target){target.messages.push(botMessage);if(active?.id===chatId)drawMsg(botMessage);refreshChats()}
+  log.scrollTop=log.scrollHeight;
  }catch(err){
   pending.remove();
   toast(err.message||"Kolor Bot не смог ответить");
