@@ -121,8 +121,7 @@ create table if not exists public.message_reads (
   id uuid primary key default gen_random_uuid(),
   message_id uuid not null references public.messages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
-  read_at timestamptz not null default now(),
-  constraint kg_message_reads_message_user_key unique(message_id,user_id)
+  read_at timestamptz not null default now()
 );
 
 create table if not exists public.message_reactions (
@@ -130,8 +129,7 @@ create table if not exists public.message_reactions (
   message_id uuid not null references public.messages(id) on delete cascade,
   user_id uuid not null references public.profiles(id) on delete cascade,
   emoji text not null,
-  created_at timestamptz not null default now(),
-  constraint kg_message_reactions_message_user_emoji_key unique(message_id,user_id,emoji)
+  created_at timestamptz not null default now()
 );
 
 alter table public.message_reads enable row level security;
