@@ -255,6 +255,7 @@ function renderAdminPanel(){
     <button id="admtickets">🎧 Обращения поддержки (${stats.tickets})</button>
     ${canManageRoles()?'<button id="admcoins">🪙 Управление коинами</button>':""}
     ${hasRole("creator")?'<button id="admshop">🛍 Управление магазином</button>':""}
+    ${hasRole("creator")?'<button id="admgifts">🎁 Управление подарками</button>':""}
     <button id="admmod">🛡 Модерация</button>
     <button id="admtools">⚙ Инструменты создателя</button>
     <button id="admaudit">📋 Журнал действий</button>
@@ -821,6 +822,22 @@ $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sen
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
 $("#modbody").addEventListener("click",async e=>{
+ if(e.target.id==="admgifts")await openGiftAdmin();
+ if(e.target.id==="gift-create"){
+  if(!hasRole("creator"))return toast("Недостаточно прав");
+  const name=$("#gift-name").value.trim(),description=$("#gift-description").value.trim(),image=safeHttpUrl($("#gift-image").value),price=Number($("#gift-price").value),rarity=$("#gift-rarity").value;
+  if(!name||!image||!Number.isSafeInteger(price)||price<1)return toast("Заполни название, HTTPS-ссылку и цену");
+  const {error}=await supabaseClient.from("kg_gifts").insert({name,description,image_url:image,price,rarity});
+  if(error)return toast("Не удалось добавить подарок: "+error.message);
+  toast("Подарок добавлен");await openGiftAdmin();
+ }
+ if(e.target.dataset.giftToggle){
+  if(!hasRole("creator"))return toast("Недостаточно прав");
+  const {error}=await supabaseClient.from("kg_gifts").update({is_active:e.target.dataset.active==="true"}).eq("id",e.target.dataset.giftToggle);
+  if(error)return toast("Не удалось изменить подарок: "+error.message);
+  await openGiftAdmin();
+ }
+
  if(e.target.id==="wall-send-gift")await openGiftCatalog(e.target.dataset.wallUser);
  if(e.target.dataset.giftSend)await sendSelectedGift(e.target.dataset.giftSend);
 
@@ -1040,6 +1057,13 @@ function safeHttpUrl(value){
 }
 
 let giftRecipientId=null;
+async function openGiftAdmin(){
+ if(!hasRole("creator"))return toast("Только создатель может управлять подарками");
+ const {data:gifts,error}=await supabaseClient.from("kg_gifts").select("*").order("created_at",{ascending:false});
+ if(error)return toast("Не удалось загрузить каталог: "+error.message);
+ const rows=(gifts||[]).map(g=>'<div class="admin-row"><b>'+esc(g.name)+'</b> · '+Number(g.price).toLocaleString("ru-RU")+' 🪙 · '+esc(g.rarity)+' · '+(g.is_active?"Активен":"Скрыт")+'<br><button data-gift-toggle="'+esc(g.id)+'" data-active="'+(!g.is_active)+'">'+(g.is_active?"Скрыть":"Опубликовать")+'</button></div>').join("");
+ modal("Управление подарками", '<p>Добавляй подарки в каталог. Картинка должна быть доступна по HTTPS.</p><input id="gift-name" maxlength="80" placeholder="Название подарка"><textarea id="gift-description" maxlength="300" placeholder="Описание"></textarea><input id="gift-image" type="url" placeholder="HTTPS-ссылка на изображение"><input id="gift-price" type="number" min="1" step="1" placeholder="Цена в коинах"><select id="gift-rarity"><option value="common">Обычный</option><option value="rare">Редкий</option><option value="epic">Эпический</option><option value="legendary">Легендарный</option></select><button id="gift-create">Добавить подарок</button><hr><h3>Каталог</h3>'+(rows||'<p class="empty">Подарков пока нет.</p>'));
+}
 async function openGiftCatalog(recipientId){
  giftRecipientId=String(recipientId||"");
  if(!giftRecipientId||giftRecipientId===String(me.supabaseId))return toast("Выбери другого пользователя");
