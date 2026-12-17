@@ -301,7 +301,7 @@ begin
   if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
   select role into v_actor_role from public.profiles where id = auth.uid() for update;
   if coalesce(v_actor_role,'') not in ('creator','deputy') then raise exception 'Недостаточно прав'; end if;
-  if p_new_role not in ('creator','deputy','admin','senior_moderator','moderator','support','user') then
+  if coalesce(p_new_role,'') not in ('creator','deputy','admin','senior_moderator','moderator','support','user') then
     raise exception 'Неизвестная роль';
   end if;
   if v_actor_role <> 'creator' and p_new_role in ('creator','deputy') then
@@ -421,20 +421,20 @@ declare
   v_day_count integer;
 begin
   if auth.uid() is null then raise exception 'Требуется авторизация'; end if;
-  insert into public.kg_ai_rate_limits(user_id,minute_started_at,minute_count,day_started_at,day_count)
+  insert into public.kg_ai_rate_limits as current_usage(user_id,minute_started_at,minute_count,day_started_at,day_count)
   values(auth.uid(),now(),1,current_date,1)
   on conflict(user_id) do update set
     minute_count = case
-      when public.kg_ai_rate_limits.minute_started_at < now() - interval '1 minute' then 1
-      else public.kg_ai_rate_limits.minute_count + 1
+      when current_usage.minute_started_at < now() - interval '1 minute' then 1
+      else current_usage.minute_count + 1
     end,
     minute_started_at = case
       when public.kg_ai_rate_limits.minute_started_at < now() - interval '1 minute' then now()
       else public.kg_ai_rate_limits.minute_started_at
     end,
     day_count = case
-      when public.kg_ai_rate_limits.day_started_at < current_date then 1
-      else public.kg_ai_rate_limits.day_count + 1
+      when current_usage.day_started_at < current_date then 1
+      else current_usage.day_count + 1
     end,
     day_started_at = current_date
   returning minute_count,day_count into v_minute_count,v_day_count;
