@@ -143,6 +143,7 @@ const $ = s => document.querySelector(s);
 const DB_KEY = "kolorgram_browser_v3";
 let mode = "login", me = null, chats = [], active = null, filter = "all", recorder = null, recordChunks = [];
 let db = {users:[], chats:[], stories:[], cloud:[], bots:[], audit:[], maintenance:false, nextUser:1, nextChat:1, nextMessage:1};
+const withTimeout=(promise,ms,message)=>{let timer;return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms);})]).finally(()=>clearTimeout(timer));};
 // Регистрируем диагностику и вход сразу, до инициализации остальных модулей.
 window.addEventListener("error",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка страницы: "+(e.message||"неизвестная ошибка");});
 window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("autherr");const auth=document.getElementById("auth");if(el&&auth&&!auth.classList.contains("hidden"))el.textContent="Ошибка подключения: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
@@ -158,13 +159,13 @@ $("#authform").onsubmit=async e=>{
    if(password.length<10)throw Error("Для нового аккаунта пароль должен содержать минимум 10 символов.");
    const displayName=String(f.get("displayName")).trim()||username;
    if(displayName.length>40)throw Error("Имя должно быть не длиннее 40 символов.");
-   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
+   const {data,error}=await withTimeout(supabaseClient.auth.signUp({email,password,options:{data:{username,display_name:displayName},emailRedirectTo:window.location.href.split("#")[0]}});
    if(error)throw error;
-   if(data.session && data.user){await saveRemoteProfile(data.user,username,displayName);me=await loadRemoteProfile(data.user,{username,displayName});localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
+   if(data.session && data.user){await withTimeout(saveRemoteProfile(data.user,username,displayName),15000,"Регистрация прошла, но сохранение профиля не ответило за 15 секунд.");me=await withTimeout(loadRemoteProfile(data.user,{username,displayName}),15000,"Профиль не загрузился за 15 секунд.");localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="Профиль загружен. Открываем KolorGram…";await withTimeout(start(),25000,"Вход выполнен, но загрузка чатов занимает слишком долго.");}
    else {$("#autherr").textContent="Регистрация создана. Проверьте почту, подтвердите адрес по ссылке, затем войдите здесь по email и паролю.";}
   }else{
-   const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});if(error)throw error;
-   me=await loadRemoteProfile(data.user);if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
+   $("#autherr").textContent="Проверяем email и пароль в Supabase…";\n   const {data,error}=await withTimeout(supabaseClient.auth.signInWithPassword({email,password}),15000,"Supabase не ответил на запрос входа за 15 секунд. Проверьте интернет и повторите попытку.");if(error)throw error;
+   $("#autherr").textContent="Вход подтверждён. Загружаем профиль…";\n   me=await withTimeout(loadRemoteProfile(data.user),15000,"Вход подтверждён, но Supabase не ответил при загрузке профиля за 15 секунд.");if(me.banned){await supabaseClient.auth.signOut();me=null;throw Error("Аккаунт заблокирован администрацией KolorGram");}
    localStorage.setItem(DB_KEY+"_session",String(me.id));$("#autherr").textContent="";await start();
   }
  }catch(x){const message=x?.message||String(x)||"Неизвестная ошибка авторизации";$("#autherr").textContent="Не удалось войти: "+message;console.error("KolorGram auth error:",x);}
@@ -666,9 +667,9 @@ async function boot(){
  load();setAuthMode("login");
  if(!supabaseClient){$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";return}
  try{
-  const {data,error}=await supabaseClient.auth.getSession();
+  const {data,error}=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase не ответил при восстановлении сессии.");
   if(error)throw error;
-  if(data.session?.user){me=await loadRemoteProfile(data.session.user);if(me.banned){await supabaseClient.auth.signOut();me=null;$("#autherr").textContent="Этот аккаунт заблокирован.";return}localStorage.setItem(DB_KEY+"_session",String(me.id));await start();}
+  if(data.session?.user){me=await withTimeout(loadRemoteProfile(data.session.user),15000,"Сессия найдена, но профиль не загрузился за 15 секунд.");if(me.banned){await supabaseClient.auth.signOut();me=null;$("#autherr").textContent="Этот аккаунт заблокирован.";return}localStorage.setItem(DB_KEY+"_session",String(me.id));await withTimeout(start(),25000,"Загрузка чатов занимает слишком долго.");}
  }catch(e){$("#autherr").textContent="Не удалось восстановить вход: "+(e.message||"ошибка Supabase");}
 }
 $("#staffpanel").onclick=renderAdminPanel;
