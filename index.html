@@ -263,7 +263,8 @@ async function openSupportThread(ticketId){
  const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
  const html=all.map(m=>{const u=db.users.find(x=>x.supabaseId===m.sender_id);return `<div class="admin-row"><b>${esc(m.sender_id===me.supabaseId?"Вы":u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"))}</b><p>${esc(m.message||"")}</p><small>${m.created_at?new Date(m.created_at).toLocaleString():""}</small></div>`}).join("");
  const replyBox=t.status==="closed"?'<p class="ticket-closed">Обращение закрыто. Новые ответы недоступны.</p>':`<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button>`;
- modal("Обращение: "+(t.subject||"Поддержка"),`${html}${replyBox}<button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
+ const closeButton=isStaff()&&t.status!=="closed"?'<button id="support-close-ticket" data-ticket-id="'+t.id+'">Закрыть обращение</button>':"";
+ modal("Обращение: "+(t.subject||"Поддержка"),html+replyBox+closeButton+'<button id="support-back">'+(isStaff()?"Назад к очереди":"Назад к обращениям")+"</button>");
  $("#modbody").dataset.view="support";
 }
 async function showModeration(){
@@ -854,6 +855,15 @@ $("#modbody").addEventListener("click",async e=>{
    }).catch(err=>{toast(err.message);e.target.disabled=false});
  }
  if(e.target.dataset.supportOpen){await loadSupportChats();const target=db.chats.find(c=>c.supportChat&&String(c.supportTicket?.id)===String(e.target.dataset.supportOpen));if(target){$("#modal").classList.add("hidden");chats=visibleChats();openChat(target.id)}else openSupportThread(e.target.dataset.supportOpen)}
+ if(e.target.id==="support-close-ticket"){
+   if(!isStaff())return toast("Недостаточно прав");
+   const ticketId=e.target.dataset.ticketId;
+   if(!confirm("Закрыть это обращение?"))return;
+   e.target.disabled=true;
+   const {error}=await supabaseClient.rpc("kg_close_support_ticket",{p_ticket_id:ticketId});
+   if(error){toast("Не удалось закрыть обращение: "+error.message);e.target.disabled=false;return}
+   toast("Обращение закрыто");await openSupportThread(ticketId);
+ }
  if(e.target.id==="support-reply-send"){
    const ticketId=e.target.dataset.ticketId,message=$("#support-reply").value.trim();
    if(!message)return toast("Введите ответ");
