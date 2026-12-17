@@ -14,7 +14,7 @@
 @media(max-width:700px){.modalbox{padding:20px;max-height:90dvh}.admin-grid{grid-template-columns:repeat(2,1fr)}}
 </style></head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox"><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active">Войти</button><button type="button" data-mode="register">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" placeholder="Уникальный логин" required minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль (от 10 символов)" required minlength="10" autocomplete="current-password"><button class="primary">Продолжить</button><p id="autherr"></p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
-<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 3.1 · Supabase</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call">☎</button><button id="video">▣</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram 3.0</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="cloud">Kolor Cloud</button><button data-panel="bots">Kolor Bots</button><button data-panel="admin">Админ-панель</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
+<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 3.1 · Supabase</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call">☎</button><button id="video">▣</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram 3.0</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="cloud">Kolor Cloud</button><button data-panel="bots">Kolor Bots</button><button data-panel="admin">Админ-панель</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
 <div id="modal" class="modal hidden"><div class="modalbox"><button id="close">✕</button><h2 id="modtitle">KolorGram</h2><div id="modbody"></div></div></div><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "https://clseyjroczoxyaiiymnc.supabase.co";
@@ -99,9 +99,33 @@ function showUsersAdmin(){
     </div>`).join("");
   modal("Пользователи и роли",rows||"<p>Пользователей пока нет.</p>");
 }
-function showTicketsAdmin(){
+async function showTicketsAdmin(){
   if(!isStaff())return;
-  const tickets=ticketChats().sort((a,b)=>(b.supportTicket.updatedAt||0)-(a.supportTicket.updatedAt||0));
+  return loadSupportCenter(true);
+}
+async function loadSupportCenter(staffView=false){
+  if(!me?.supabaseId)return toast("Поддержка доступна после входа в аккаунт");
+  const box=$("#modbody");if(box)box.dataset.view="support";
+  const {data:tickets,error}=await supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
+  if(error){toast("Не удалось загрузить обращения: "+error.message);return}
+  const rows=(tickets||[]).map(t=>{
+    const author=db.users.find(u=>u.supabaseId===t.user_id);
+    const status=String(t.status||"open");
+    return `<div class="admin-row"><b>${esc(t.subject||"Обращение")}</b><br><small>${esc(author?.displayName||author?.username||(t.user_id===me.supabaseId?"Вы":"Пользователь"))} · ${new Date(t.created_at).toLocaleString()}</small><p>${esc(t.message||"")}</p><span class="${status==="closed"?"ticket-closed":"ticket-open"}">${esc(status)}</span><br><button data-support-open="${t.id}">Открыть переписку</button></div>`;
+  }).join("");
+  const createForm=staffView?"":`<h3>Новое обращение</h3><input id="support-subject" maxlength="120" placeholder="Тема обращения"><textarea id="support-message" maxlength="4000" placeholder="Опишите проблему"></textarea><button id="support-create">Отправить в поддержку</button><hr>`;
+  modal(staffView?"Очередь поддержки":"Поддержка KolorGram",`${createForm}<h3>${staffView?"Все обращения":"Мои обращения"}</h3>${rows||"<p>Обращений пока нет.</p>"}`);
+}
+async function openSupportThread(ticketId){
+ const {data:t,error}=await supabaseClient.from("support_tickets").select("*").eq("id",ticketId).single();
+ if(error){toast("Не удалось открыть обращение: "+error.message);return}
+ const {data:replies,error:replyError}=await supabaseClient.from("support_replies").select("*").eq("ticket_id",ticketId).order("created_at");
+ if(replyError){toast("Не удалось загрузить ответы: "+replyError.message);return}
+ const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
+ const html=all.map(m=>{const u=db.users.find(x=>x.supabaseId===m.sender_id);return `<div class="admin-row"><b>${esc(m.sender_id===me.supabaseId?"Вы":u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"))}</b><p>${esc(m.message||"")}</p><small>${m.created_at?new Date(m.created_at).toLocaleString():""}</small></div>`}).join("");
+ modal("Обращение: "+(t.subject||"Поддержка"),`${html}<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button><button id="support-back">${isStaff()?"Назад к очереди":"Назад к обращениям"}</button>`);
+ $("#modbody").dataset.view="support";
+}
   const rows=tickets.map(c=>{
     const requester=userById(c.members.find(id=>id!==staffSupportId()));
     const last=c.messages.at(-1);
@@ -244,11 +268,16 @@ async function createRemoteChat(type,title,memberIds){
 }
 function subscribeRemote(){
  if(remoteChannel)supabaseClient.removeChannel(remoteChannel);
- remoteChannel=supabaseClient.channel("kolorgram-user-"+me.supabaseId).on("postgres_changes",{event:"*",schema:"public",table:"messages"},async payload=>{
+ remoteChannel=supabaseClient.channel("kolorgram-user-"+me.supabaseId)
+ .on("postgres_changes",{event:"*",schema:"public",table:"messages"},async payload=>{
   const row=payload.new;if(!row?.chat_id)return;
   if(!db.chats.some(c=>c.id===row.chat_id))return;
   await loadRemoteChats();
- }).on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats).subscribe();
+ })
+ .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},loadRemoteChats)
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},()=>{if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter()})
+ .subscribe();
 }
 async function remoteSetRole(userId,role){
  const {error}=await supabaseClient.rpc("kg_set_user_role",{p_target_user_id:userId,p_new_role:role});
@@ -326,6 +355,27 @@ $("#back").onclick=()=>$("#app").classList.remove("openchat");
 $("#new").onclick=()=>modal("Создать",`<button id="makegroup">＋ Создать группу</button><button id="makechannel">▣ Создать канал</button><button id="newdirect">✉ Новый личный чат</button><button id="discover">Найти каналы</button>`);
 $("#modbody").addEventListener("click",e=>{
 
+ if(e.target.id==="admusers")showUsersAdmin();
+ if(e.target.id==="support-create"){
+   const subject=$("#support-subject").value.trim(),message=$("#support-message").value.trim();
+   if(!subject||!message)return toast("Заполните тему и описание");
+   e.target.disabled=true;
+   supabaseClient.rpc("kg_create_support_ticket",{p_subject:subject,p_message:message}).then(async({error})=>{
+     if(error){toast("Не удалось отправить обращение: "+error.message);e.target.disabled=false;return}
+     toast("Обращение отправлено");await loadSupportCenter(false);
+   }).catch(err=>{toast(err.message);e.target.disabled=false});
+ }
+ if(e.target.dataset.supportOpen)openSupportThread(e.target.dataset.supportOpen);
+ if(e.target.id==="support-reply-send"){
+   const ticketId=e.target.dataset.ticketId,message=$("#support-reply").value.trim();
+   if(!message)return toast("Введите ответ");
+   e.target.disabled=true;
+   supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:ticketId,p_message:message}).then(async({error})=>{
+     if(error){toast("Не удалось отправить ответ: "+error.message);e.target.disabled=false;return}
+     toast("Ответ отправлен");await openSupportThread(ticketId);
+   }).catch(err=>{toast(err.message);e.target.disabled=false});
+ }
+ if(e.target.id==="support-back")loadSupportCenter(isStaff());
  if(e.target.id==="admusers")showUsersAdmin();
  if(e.target.id==="admtickets")showTicketsAdmin();
  if(e.target.id==="admmod")showModeration();
@@ -419,6 +469,7 @@ $("#voicebtn").onclick=async()=>{
  else recorder.stop();
 };
 $("#emoji").onclick=()=>{$("#body").value+=" 😊";$("#body").focus()};
+$("#supportbtn").onclick=()=>loadSupportCenter(false);
 $("#profile").onclick=()=>modal("Профиль",`<input id="pname" value="${esc(me.displayName)}" placeholder="Имя"><textarea id="pbio" placeholder="О себе">${esc(me.bio||"")}</textarea><hr><b>Смена пароля</b><input id="newpass" type="password" minlength="10" placeholder="Новый пароль (от 10 символов)"><button id="saveprofile">Сохранить профиль</button>`);
 function cleanStories(){const now=Date.now();db.stories=db.stories.filter(s=>s.expiresAt>now);save()}
 function loadStories(){cleanStories();$("#storylist").innerHTML=db.stories.map(s=>`<button data-story="${s.id}" title="${esc(s.caption||"История")}">${esc(userById(s.owner)?.displayName||"Пользователь")}</button>`).join("");document.querySelectorAll("[data-story]").forEach(b=>b.onclick=()=>{const s=db.stories.find(x=>x.id===b.dataset.story);if(s)modal("История",`<p>${esc(s.caption||"")}</p>${s.data.startsWith("data:image")?`<img src="${s.data}" style="max-width:100%;border-radius:12px">`:`<a href="${s.data}" download="${esc(s.name)}">Открыть файл</a>`}`)})}
