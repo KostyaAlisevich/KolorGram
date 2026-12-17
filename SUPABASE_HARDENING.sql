@@ -3,11 +3,12 @@
 
 -- 1) Public channel discovery.
 alter table public.chats
-  add column if not exists is_public boolean not null default false;
+  add column if not exists is_public boolean not null default false,
+  add column if not exists is_official boolean not null default false;
 
 -- Only the channel owned by the creator account is promoted to the shared official channel.
 update public.chats c
-set is_public = true
+set is_public = true, is_official = true
 where c.type = 'channel'
   and c.title = 'KolorGram • Официальный канал'
   and exists (
@@ -65,7 +66,10 @@ using (
 drop policy if exists kg_chats_insert_owner on public.chats;
 create policy kg_chats_insert_owner
 on public.chats for insert to authenticated
-with check (created_by = auth.uid());
+with check (
+  created_by = auth.uid()
+  and (is_official = false or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'creator'))
+);
 
 drop policy if exists kg_chat_members_select_for_members on public.chat_members;
 create policy kg_chat_members_select_for_members
@@ -558,7 +562,10 @@ using (
 drop policy if exists kg_guard_chats_insert on public.chats;
 create policy kg_guard_chats_insert
 on public.chats as restrictive for insert to authenticated
-with check (created_by = auth.uid());
+with check (
+  created_by = auth.uid()
+  and (is_official = false or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'creator'))
+);
 
 drop policy if exists kg_guard_chat_members_select on public.chat_members;
 create policy kg_guard_chat_members_select
