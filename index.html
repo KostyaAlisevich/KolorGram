@@ -396,11 +396,11 @@ async function loadRemoteChats(){
  if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();if(active&&!db.chats.some(c=>String(c.id)===String(active.id))){active=null;$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat")}return}
  const [{data:chatRows,error:cErr},{data:msgRows,error:mErr},{data:allMembers,error:cmErr}]=await Promise.all([
   supabaseClient.from("chats").select("id,title,type,created_by,created_at,is_public,is_official").in("id",ids).order("created_at"),
-  supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at"),
+  supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at",{ascending:false}).limit(1000),
   supabaseClient.from("chat_members").select("chat_id,user_id,member_role").in("chat_id",ids)
  ]);
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
- const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{},remote:true});byChat.set(r.chat_id,a)}
+ const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,reactions:{},remote:true});byChat.set(r.chat_id,a)}for(const list of byChat.values())list.reverse();
  const messageIds=(msgRows||[]).map(m=>m.id);
  const readMap=new Map();
  if(messageIds.length){
