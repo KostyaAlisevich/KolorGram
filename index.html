@@ -815,6 +815,11 @@ $("#modbody").addEventListener("click",e=>{
  if(e.target.id==="newdirect"){const q=prompt("Введите логин пользователя KolorGram");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.supabaseId&&x.supabaseId!==me.supabaseId);if(!peer){toast("Пользователь не найден. Попробуйте обновить список пользователей.");return}const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(peer.supabaseId));$("#modal").classList.add("hidden");if(existing){refreshChats();openChat(existing.id)}else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast("Не удалось создать чат: "+err.message))}
  if(e.target.id==="discover"){const publicChats=db.chats.filter(c=>c.type==="channel");$("#modbody").innerHTML=publicChats.map(c=>`<p>${esc(c.title)} ${c.members.includes(me.id)?"(вы подписаны)":`<button data-join="${c.id}">Подписаться</button>`}</p>`).join("")||"Каналов пока нет"}
  if(e.target.dataset.join){const c=db.chats.find(x=>String(x.id)===e.target.dataset.join);if(c&&!c.members.includes(me.id))c.members.push(me.id);save();refreshChats();toast("Вы подписались на канал")}
+ if(e.target.id==="group-manage"||e.target.id==="group-members-refresh"||e.target.id==="group-members-retry"){if(active?.type==="group")openGroupMembers()}
+ if(e.target.dataset.groupAdmin){const target=e.target.dataset.groupAdmin,make=e.target.dataset.makeAdmin==="true";groupModerationAction("kg_group_set_admin",{p_chat_id:active.id,p_user_id:target,p_make_admin:make},make?"Администратор назначен":"Права администратора сняты")}
+ if(e.target.dataset.groupKick){const target=e.target.dataset.groupKick;if(confirm("Исключить этого участника из группы?"))groupModerationAction("kg_group_kick",{p_chat_id:active.id,p_user_id:target},"Участник исключён")}
+ if(e.target.dataset.groupMute){const target=e.target.dataset.groupMute,wasMuted=e.target.dataset.muted==="true";groupModerationAction("kg_group_mute",{p_chat_id:active.id,p_user_id:target,p_minutes:wasMuted?0:60},wasMuted?"Мут снят":"Выдан мут на 1 час")}
+ if(e.target.dataset.groupInvite){const target=e.target.dataset.groupInvite;groupModerationAction("kg_group_invite",{p_chat_id:active.id,p_user_id:target},"Пользователь приглашён в группу")}
  if(e.target.id==="chat-toggle-pin"&&active){const c=active;saveChatPrefs(c,{pinned:!getChatPrefs(c).pinned});$("#modal").classList.add("hidden");toast(getChatPrefs(c).pinned?"Чат закреплён":"Чат откреплён")}
  if(e.target.id==="chat-toggle-mute"&&active){const c=active;saveChatPrefs(c,{muted:!getChatPrefs(c).muted});$("#modal").classList.add("hidden");toast(getChatPrefs(c).muted?"Уведомления отключены на этом устройстве":"Уведомления включены")}
  if(e.target.id==="chat-user-profile"&&active){const peer=directChatPeer(active);if(peer?.supabaseId){$("#modal").classList.add("hidden");openProfile(peer.supabaseId)}else toast("Профиль пользователя пока недоступен")}
@@ -834,6 +839,7 @@ $("#modbody").addEventListener("click",e=>{
  if(e.target.id==="savetheme"){me.theme=$("#theme").value;document.documentElement.dataset.theme=me.theme;persistUser();toast("Тема сохранена")}
  if(e.target.id==="askai"){askKolorAI().catch(err=>{$("#aianswer").textContent=err.message||"Не удалось связаться с Kolor AI";e.target.disabled=false;e.target.textContent="Отправить"})}
 });
+$("#modbody").addEventListener("input",e=>{if(e.target.id==="group-invite-search"){const q=e.target.value.trim().toLowerCase(),members=new Set((active?.members||[]).map(String));const found=db.users.filter(u=>u.supabaseId&&!members.has(String(u.supabaseId))&&((u.username||"").toLowerCase().includes(q)||(u.displayName||"").toLowerCase().includes(q))).slice(0,30);$("#group-invite-list").innerHTML=renderGroupInviteCandidates(found)}});
 $("#modbody").addEventListener("change",e=>{
  if(e.target.id==="backupfile"){
    const f=e.target.files[0];if(!f)return;
@@ -895,7 +901,39 @@ function loadStories(){cleanStories();$("#storylist").innerHTML=db.stories.map(s
 $("#addstory").onclick=()=>{const inp=document.createElement("input");inp.type="file";inp.accept="image/*,video/*";inp.onchange=()=>{const f=inp.files[0];if(!f)return;if(f.size>2*1024*1024){toast("История должна быть не больше 2 МБ");return}readFile(f,data=>{db.stories.push({id:uid(),owner:me.id,name:f.name,type:f.type,data,caption:f.name,createdAt:Date.now(),expiresAt:Date.now()+86400000});save();loadStories();toast("История сохранена на 24 часа")})};inp.click()};
 $("#call").onclick=()=>startAudioCall();
 $("#video").remove();
-$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null;modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div><button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
+async function openGroupMembers(){
+ if(!active||active.type!=="group")return;
+ const chatId=active.id;
+ modal("Участники группы",'<p style="color:#b9abc8">Загружаем список участников…</p>');
+ try{
+  const {data,error}=await supabaseClient.rpc("kg_group_members",{p_chat_id:chatId});
+  if(error)throw error;
+  const rows=data||[],myRow=rows.find(x=>x.user_id===me.supabaseId),canManage=["owner","admin"].includes(myRow?.member_role);
+  const memberHtml=rows.map(u=>{
+   const role=u.member_role==="owner"?"Владелец":u.member_role==="admin"?"Администратор":"Участник";
+   const muted=!!u.is_muted&&(!u.muted_until||new Date(u.muted_until)>new Date());
+   const actions=canManage&&u.user_id!==me.supabaseId&&u.member_role!=="owner"?
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:7px">'+
+    (myRow.member_role==="owner"?'<button data-group-admin="'+esc(u.user_id)+'" data-make-admin="'+(u.member_role!=="admin")+'">'+(u.member_role==="admin"?"Снять админа":"Выдать админа")+'</button>':"")+
+    '<button data-group-mute="'+esc(u.user_id)+'" data-muted="'+muted+'">'+(muted?"Снять мут":"Мут на 1 час")+'</button>'+
+    '<button data-group-kick="'+esc(u.user_id)+'" style="color:#ff9eae">Кикнуть</button></div>':"";
+   return '<div class="admin-row"><b>'+esc(u.display_name||u.username||"Пользователь")+'</b><div style="font-size:12px;color:#b9abc8">@'+esc(u.username||"user")+' · '+role+(muted?" · Мут":"")+'</div>'+actions+'</div>';
+  }).join("");
+  const memberIds=new Set(rows.map(x=>String(x.user_id)));
+  const candidates=db.users.filter(u=>u.supabaseId&&!memberIds.has(String(u.supabaseId)));
+  const inviteHtml=canManage?'<hr><h3>Пригласить людей</h3><input id="group-invite-search" placeholder="Поиск по имени или логину"><div id="group-invite-list">'+renderGroupInviteCandidates(candidates.slice(0,30))+'</div>':"";
+  modal("Участники группы",'<div style="display:flex;justify-content:space-between;align-items:center"><b>Участники: '+rows.length+'</b><button id="group-members-refresh">↻</button></div><div style="max-height:38dvh;overflow:auto">'+(memberHtml||"<p>Участников нет.</p>")+'</div>'+inviteHtml);
+ }catch(err){modal("Участники группы",'<p style="color:#ff9eae">Не удалось загрузить участников: '+esc(err.message||String(err))+'</p><button id="group-members-retry">Повторить</button>')}
+}
+function renderGroupInviteCandidates(list){
+ return list.map(u=>'<div class="admin-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>'+esc(u.displayName||u.username)+'</b><small style="display:block;color:#b9abc8">@'+esc(u.username)+'</small></span><button data-group-invite="'+esc(u.supabaseId)+'">Пригласить</button></div>').join("")||'<p style="color:#b9abc8">Других пользователей не найдено.</p>';
+}
+async function groupModerationAction(fn,args,success){
+ const {error}=await supabaseClient.rpc(fn,args);
+ if(error){toast("Не удалось выполнить действие: "+error.message);return}
+ toast(success);await loadRemoteChats();if(active)await openGroupMembers();
+}
+$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null;modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 let kolorAIHistory=[];
 async function askKolorAI(){
