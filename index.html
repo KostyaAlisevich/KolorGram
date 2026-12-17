@@ -410,7 +410,7 @@ async function loadRemoteChats(){
  if(messageIds.length){
   const {data:readRows,error:readError}=await supabaseClient.from("message_reads").select("message_id,user_id").in("message_id",messageIds);
   if(!readError)for(const rr of (readRows||[])){const a=readMap.get(String(rr.message_id))||[];a.push(rr);readMap.set(String(rr.message_id),a)}else console.warn("Read receipts:",readError.message);
-  for(const m of (msgRows||[])){const rs=readMap.get(String(m.id))||[];const msg=(byChat.get(m.chat_id)||[]).find(x=>String(x.id)===String(m.id));if(msg){msg.readByOther=rs.some(x=>x.user_id!==me.supabaseId);msg.readByMe=rs.some(x=>x.user_id===me.supabaseId)}}
+  for(const m of (msgRows||[])){const rs=readMap.get(String(m.id))||[];const msg=(byChat.get(m.chat_id)||[]).find(x=>String(x.id)===String(m.id));if(msg){msg.readByOther=rs.some(x=>String(x.user_id)!==String(me.supabaseId));msg.readByMe=rs.some(x=>String(x.user_id)===String(me.supabaseId))}}
  }
  if(messageIds.length){
   const {data:reactionRows,error:reactionError}=await supabaseClient.from("message_reactions").select("message_id,user_id,emoji").in("message_id",messageIds);
@@ -499,14 +499,30 @@ function subscribeRemote(){
   const row=payload.old;for(const chat of db.chats){const idx=chat.messages.findIndex(m=>String(m.id)===String(row.id));if(idx>=0){chat.messages.splice(idx,1);$("#messages")?.querySelector('[data-id="'+CSS.escape(String(row.id))+'"]')?.remove();refreshChats();break}}
  })
  .on("postgres_changes",{event:"*",schema:"public",table:"message_reads"},payload=>{
-  const row=payload.new||payload.old;if(!row?.message_id||row.user_id===me.supabaseId)return;
-  const chat=db.chats.find(x=>x.messages.some(m=>String(m.id)===String(row.message_id)));const msg=chat?.messages.find(m=>String(m.id)===String(row.message_id));if(msg){msg.readByOther=true;if(active?.id===chat.id){const node=$("#messages")?.querySelector('[data-id="'+CSS.escape(String(row.message_id))+'"] .msg-read');if(node){node.textContent="✓✓";node.classList.add("seen")}}}
+  const row=payload.new||payload.old;if(!row?.message_id||String(row.user_id)===String(me.supabaseId))return;
+  const chat=db.chats.find(x=>x.messages.some(m=>String(m.id)===String(row.message_id)));
+  const msg=chat?.messages.find(m=>String(m.id)===String(row.message_id));
+  if(msg){
+   msg.readByOther=payload.eventType!=="DELETE";
+   if(String(active?.id)===String(chat.id)){
+    const node=$("#messages")?.querySelector('[data-id="'+CSS.escape(String(row.message_id))+'"] .msg-read');
+    if(node){node.textContent=msg.readByOther?"✓✓":"✓";node.classList.toggle("seen",msg.readByOther)}
+   }
+  }
  })
  .on("postgres_changes",{event:"*",schema:"public",table:"message_reactions"},payload=>{
   const row=payload.eventType==="DELETE"?payload.old:payload.new;
   if(row?.message_id&&row?.user_id&&row?.emoji)updateMessageReactions(row.message_id,row.user_id,row.emoji,payload.eventType!=="DELETE");
  })
- .on("postgres_changes",{event:"*",schema:"public",table:"chat_members",filter:"user_id=eq."+me.supabaseId},()=>loadRemoteChats().catch(console.warn))
+ .on("postgres_changes",{event:"*",schema:"public",table:"chat_members"},()=>loadRemoteChats().catch(console.warn))
+ .on("postgres_changes",{event:"UPDATE",schema:"public",table:"profiles",filter:"id=eq."+me.supabaseId},async payload=>{
+  const row=payload.new;if(!row||String(row.id)!==String(me.supabaseId))return;
+  me.role=row.role||"user";me.verified=!!row.is_verified;me.banned=!!row.is_banned;
+  const local=db.users.find(u=>String(u.supabaseId)===String(me.supabaseId));
+  if(local){local.role=me.role;local.verified=me.verified;local.banned=me.banned;local.displayName=row.display_name||local.displayName;local.bio=row.bio||""}
+  $("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());
+  if(me.banned){toast("Аккаунт заблокирован администрацией KolorGram");if(activeCall)await finishAudioCall("ended");await supabaseClient.auth.signOut();location.reload()}
+ })
  .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.id)===String(active.id)||String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
  .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
@@ -662,7 +678,7 @@ function openChat(id){
  $("#peerletter").textContent=(chatTitle(active)||"K")[0].toUpperCase();renderMessages();renderChats();
 }
 function renderMessages(){if(!active)return;$("#messages").innerHTML="";active.messages.forEach(drawMsg)}
-async function markChatRead(chat){if(!chat?.remote||!me?.supabaseId)return;const unread=(chat.messages||[]).filter(m=>m.sender_id!==me.supabaseId&&!m.readByMe);if(!unread.length){renderChats();return}const rows=unread.map(m=>({message_id:m.id,user_id:me.supabaseId}));const {error}=await supabaseClient.from("message_reads").upsert(rows,{onConflict:"message_id,user_id",ignoreDuplicates:true});if(error){console.warn("Read receipt:",error.message);return}unread.forEach(m=>m.readByMe=true);renderChats()}
+async function markChatRead(chat){if(!chat?.remote||!me?.supabaseId)return;const unread=(chat.messages||[]).filter(m=>String(m.sender_id)!==String(me.supabaseId)&&!m.readByMe);if(!unread.length){renderChats();return}const rows=unread.map(m=>({message_id:m.id,user_id:me.supabaseId}));const {error}=await supabaseClient.from("message_reads").upsert(rows,{onConflict:"message_id,user_id",ignoreDuplicates:true});if(error){console.warn("Read receipt:",error.message);return}unread.forEach(m=>m.readByMe=true);renderChats()}
 function startTypingChannel(chat){if(typingChannel){supabaseClient.removeChannel(typingChannel);typingChannel=null}if(!chat?.remote||!me?.supabaseId)return;typingChannel=supabaseClient.channel("kolorgram-typing-"+chat.id,{config:{broadcast:{self:false}}}).on("broadcast",{event:"typing"},({payload})=>{if(payload?.user_id===me.supabaseId)return;const base=chat.type==="direct"?"Личный чат":chat.type==="group"?"Группа":"Канал";$("#peerstatus").textContent=payload?.typing?(callPeerName(payload.user_id)+" печатает…"):base;$("#peerstatus").classList.toggle("typing-label",!!payload?.typing)}).subscribe()}
 function sendTypingState(typing){if(!typingChannel)return;const now=Date.now();if(typing&&now-lastTypingSent<800)return;lastTypingSent=now;typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:me.supabaseId,typing:!!typing}}).catch(()=>{})}
 function drawMsg(m){
