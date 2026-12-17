@@ -28,6 +28,10 @@ create table if not exists public.kg_coin_ledger (
  reason text not null default 'Операция с коинами',
  created_at timestamptz not null default now()
 );
+
+-- Upgrade an existing ledger table created by an older schema.
+alter table public.kg_coin_ledger
+ add column if not exists actor_id uuid references auth.users(id) on delete set null;
 create index if not exists kg_coin_ledger_user_created_idx on public.kg_coin_ledger(user_id,created_at desc);
 alter table public.kg_coin_balances enable row level security;
 alter table public.kg_coin_ledger enable row level security;
