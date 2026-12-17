@@ -75,7 +75,7 @@ module.exports = async function handler(req, res) {
           ] : message }
         ],
         temperature: 0.7,
-        max_tokens: 600
+        max_completion_tokens: 600
       })
     });
     const result = await aiResponse.json().catch(() => ({}));
