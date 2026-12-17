@@ -608,13 +608,15 @@ $("#modbody").addEventListener("click",e=>{
     if(file.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
     const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
     const path=me.supabaseId+"/"+kind+"-"+Date.now()+"."+ext;
-    const {error}=await supabaseClient.storage.from("profile-media").upload(path,file,{contentType:file.type,upsert:true});
+    // Convert gallery File to Blob for more reliable mobile browser uploads.
+    const imageBlob=new Blob([await file.arrayBuffer()],{type:file.type});
+    const {error}=await supabaseClient.storage.from("profile-media").upload(path,imageBlob,{contentType:file.type,upsert:true});
     if(error)throw error;
     return supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
    }
    let avatar=currentProfile.data.avatar_url||null,cover=currentProfile.data.cover_url||null;
    try{if(avatarFile)avatar=await uploadProfileImage(avatarFile,"avatar");if(coverFile)cover=await uploadProfileImage(coverFile,"cover");}
-   catch(uploadError){return toast("Не удалось загрузить изображение: "+uploadError.message)}
+   catch(uploadError){console.error("KolorGram profile image upload failed",uploadError);return toast("Не удалось загрузить изображение: "+(uploadError.name?uploadError.name+": ":"")+uploadError.message)}
    const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar,cover_url:cover,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
    me.displayName=displayName;me.bio=bio;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");
