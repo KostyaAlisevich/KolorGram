@@ -236,7 +236,7 @@ async function loadSupportChats(){
  db.chats=db.chats.filter(c=>!c.supportChat).concat(supportChats);
 }
 async function sendSupportChatMessage(body,chatOverride=active){
- const message=String(body||"").trim();if(!message||!me?.supabaseId)return false;const chat=chatOverride;
+ const message=String(body||"").trim();if(!message||!me?.supabaseId)return false;const chat=chatOverride;const focusThisChat=String(active?.id)===String(chat?.id);
  try{
   if(!chat.supportTicket){
    const {data,error}=await supabaseClient.rpc("kg_create_support_ticket",{p_subject:"Обращение из чата KolorGram",p_message:message});
@@ -249,7 +249,7 @@ async function sendSupportChatMessage(body,chatOverride=active){
   }
   await loadSupportChats();chats=visibleChats();
   const updated=chats.find(c=>c.supportChat&&(!chat.supportTicket||String(c.supportTicket?.id)===String(chat.supportTicket.id)))||chats.find(c=>c.supportChat);
-  if(updated){active=updated;openChat(updated.id)}
+  if(updated&&focusThisChat){active=updated;openChat(updated.id)}
   toast("Сообщение отправлено");return true;
  }catch(err){toast("Не удалось отправить сообщение: "+(err.message||"ошибка базы данных"));return false}
 }
@@ -723,10 +723,9 @@ $("#send").onsubmit=async e=>{
  try{
   const answer=await requestKolorBotReply(body,null,chatId);
   pending.remove();
-  if(active?.id!==chatId)return;
   const botMessage=await saveKolorBotReply(chatId,answer);
   const target=db.chats.find(c=>String(c.id)===String(chatId));if(target){if(!target.messages.some(m=>String(m.id)===String(botMessage.id)))target.messages.push(botMessage);if(active?.id===chatId)drawMsg(botMessage);refreshChats()}
-  log.scrollTop=log.scrollHeight;
+  if(String(active?.id)===String(chatId))log.scrollTop=log.scrollHeight;
  }catch(err){
   pending.remove();
   toast(err.message||"Kolor Bot не смог ответить");
@@ -921,7 +920,7 @@ $("#search").oninput=()=>{
 };
 function readFile(file,cb){const r=new FileReader();r.onload=()=>cb(r.result);r.onerror=()=>toast("Не удалось прочитать файл");r.readAsDataURL(file)}
 $("#filebtn").onclick=()=>$("#file").click();
-$("#file").onchange=()=>{const f=$("#file").files[0];if(!f||!active)return;if(f.size>3*1024*1024){toast("Выберите файл до 3 МБ");$("#file").value="";return}const isBot=active.title==="Kolor Bot",isImage=f.type.startsWith("image/");if(isBot&&isImage&&!["image/jpeg","image/png","image/webp"].includes(f.type)){toast("Kolor Bot распознаёт JPG, PNG и WEBP");$("#file").value="";return}readFile(f,async data=>{const chatId=active?.id;const sent=await sendMessage("",data,f.name);$("#file").value="";if(!sent)return;if(isBot&&isImage){const log=$("#messages"),pending=document.createElement("div");pending.textContent="Kolor Bot анализирует фото…";pending.style.cssText="align-self:flex-start;color:#b99cda;font-size:12px;padding:8px";log.appendChild(pending);log.scrollTop=log.scrollHeight;requestKolorBotReply("Опиши это изображение. Если на нём есть текст, прочитай его.",data,chatId).then(async answer=>{pending.remove();const botMessage=await saveKolorBotReply(chatId,answer);const target=db.chats.find(c=>String(c.id)===String(chatId));if(target){target.messages.push(botMessage);if(String(active?.id)===String(chatId))drawMsg(botMessage);refreshChats()}}).catch(err=>{pending.remove();toast(err.message||"Kolor Bot не смог распознать фото")})}else toast("Файл отправлен")})};
+$("#file").onchange=()=>{const f=$("#file").files[0];if(!f||!active)return;if(f.size>3*1024*1024){toast("Выберите файл до 3 МБ");$("#file").value="";return}const isBot=active.title==="Kolor Bot",isImage=f.type.startsWith("image/");if(isBot&&isImage&&!["image/jpeg","image/png","image/webp"].includes(f.type)){toast("Kolor Bot распознаёт JPG, PNG и WEBP");$("#file").value="";return}readFile(f,async data=>{const chatId=active?.id;const sent=await sendMessage("",data,f.name);$("#file").value="";if(!sent)return;if(isBot&&isImage){const log=$("#messages"),pending=document.createElement("div");pending.textContent="Kolor Bot анализирует фото…";pending.style.cssText="align-self:flex-start;color:#b99cda;font-size:12px;padding:8px";log.appendChild(pending);log.scrollTop=log.scrollHeight;requestKolorBotReply("Опиши это изображение. Если на нём есть текст, прочитай его.",data,chatId).then(async answer=>{pending.remove();const botMessage=await saveKolorBotReply(chatId,answer);const target=db.chats.find(c=>String(c.id)===String(chatId));if(target){if(!target.messages.some(m=>String(m.id)===String(botMessage.id)))target.messages.push(botMessage);if(String(active?.id)===String(chatId))drawMsg(botMessage);refreshChats()}}).catch(err=>{pending.remove();toast(err.message||"Kolor Bot не смог распознать фото")})}else toast("Файл отправлен")})};
 $("#voicebtn").onclick=async()=>{
  if(!active)return;
  if(!recorder){try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recorder=new MediaRecorder(stream);recordChunks=[];recorder.ondataavailable=e=>recordChunks.push(e.data);recorder.onstop=()=>{const blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size>3*1024*1024){toast("Запись слишком большая");return}readFile(new File([blob],"voice.webm",{type:blob.type}),data=>sendMessage("🎙 Голосовое сообщение",data,"voice.webm"));stream.getTracks().forEach(t=>t.stop());recorder=null;$("#voicebtn").textContent="🎙 Голосовое"};recorder.start();$("#voicebtn").textContent="■ Остановить"}catch(e){toast("Не удалось получить доступ к микрофону")}}
