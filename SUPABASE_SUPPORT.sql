@@ -9,7 +9,7 @@ create or replace function public.kg_create_support_ticket(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_ticket_id uuid;
@@ -39,7 +39,7 @@ create or replace function public.kg_reply_support_ticket(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 declare
   v_owner uuid;
