@@ -645,7 +645,7 @@ $("#modbody").addEventListener("click",e=>{
  }
  if(e.target.id==="savetheme"){me.theme=$("#theme").value;document.documentElement.dataset.theme=me.theme;persistUser();toast("Тема сохранена")}
  if(e.target.id==="createbot"){const name=$("#botname").value.trim();if(!name)return;const token=uid()+"."+uid()+"."+uid();db.bots.push({id:uid(),owner:me.id,name,token,createdAt:Date.now()});save();$("#bottoken").textContent="Локальный токен: "+token}
- if(e.target.id==="askai"){const q=$("#aiprompt").value.trim();$("#aianswer").textContent=q?`Kolor AI (локальный режим): запрос сохранён только в этом браузере. Для настоящих ответов ИИ потребуется подключение внешнего AI-сервиса.`:"Введите запрос."}
+ if(e.target.id==="askai"){askKolorAI().catch(err=>{$("#aianswer").textContent=err.message||"Не удалось связаться с Kolor AI";e.target.disabled=false;e.target.textContent="Отправить"})}
  if(e.target.id==="stats"){$("#statsout").textContent=JSON.stringify({users:db.users.length,chats:db.chats.length,messages:db.chats.reduce((n,c)=>n+c.messages.length,0),stories:db.stories.length,files:db.cloud.length,bots:db.bots.length,storage:"localStorage браузера"},null,2)}
  if(e.target.id==="cloudupload"){const f=$("#cloudfile").files[0];if(!f)return;const r=new FileReader();r.onload=()=>{db.cloud.push({id:uid(),owner:me.id,name:f.name,type:f.type,size:f.size,data:r.result,createdAt:Date.now()});save();renderCloudList();toast("Файл сохранён в браузере")};r.readAsDataURL(f)}
  if(e.target.dataset.cloudDelete){db.cloud=db.cloud.filter(x=>x.id!==e.target.dataset.cloudDelete||x.owner!==me.id);save();renderCloudList()}
@@ -683,8 +683,30 @@ $("#video").remove();
 $("#pin").onclick=()=>toast("Локальный режим: данные хранятся только в этом браузере");
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 function renderCloudList(){const box=$("#cloudlist");if(!box)return;const files=db.cloud.filter(x=>x.owner===me.id);box.innerHTML=files.map(f=>`<p>${esc(f.name)} · ${(f.size/1024).toFixed(1)} KB <button data-cloud-download="${f.id}">Скачать</button><button data-cloud-delete="${f.id}">Удалить</button></p>`).join("")||"<p>Файлов пока нет</p>";box.querySelectorAll("[data-cloud-download]").forEach(b=>b.onclick=()=>{const f=db.cloud.find(x=>x.id===b.dataset.cloudDownload);if(f){const a=document.createElement("a");a.href=f.data;a.download=f.name;a.click()}})}
+let kolorAIHistory=[];
+async function askKolorAI(){
+ const input=$("#aiprompt"),button=$("#askai"),log=$("#ai-log"),error=$("#aianswer");
+ const message=input?.value.trim();if(!message)return;
+ if(!me?.supabaseId)return toast("Сначала войдите в KolorGram");
+ const {data:{session}}=await supabaseClient.auth.getSession();
+ if(!session?.access_token)throw Error("Сессия истекла. Войдите заново.");
+ input.value="";button.disabled=true;button.textContent="Думаю…";error.textContent="";
+ log.insertAdjacentHTML("beforeend",'<div style="align-self:flex-end;max-width:90%;padding:9px 12px;border-radius:13px;background:#58388a;font-size:13px;white-space:pre-wrap"></div>');
+ log.lastElementChild.textContent=message;
+ const pending=document.createElement("p");pending.textContent="Kolor AI печатает…";pending.style.cssText="font-size:11px;color:#b99cda";log.appendChild(pending);log.scrollTop=log.scrollHeight;
+ try{
+  const response=await fetch("/api/kolor-bot",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+session.access_token},body:JSON.stringify({message,history:kolorAIHistory.slice(-12)})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw Error(result.error||"Ошибка AI-сервера ("+response.status+")");
+  const answer=String(result.reply||"Не удалось получить ответ.");
+  kolorAIHistory.push({role:"user",content:message},{role:"assistant",content:answer});
+  pending.remove();
+  const bubble=document.createElement("div");bubble.style.cssText="align-self:flex-start;max-width:95%;padding:9px 12px;border-radius:13px;background:#241d2e;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere";bubble.textContent=answer;log.appendChild(bubble);log.scrollTop=log.scrollHeight;
+ }catch(err){pending.remove();throw err}
+ finally{button.disabled=false;button.textContent="Отправить";input.focus()}
+}
 function panels(which){
- if(which==="ai")modal("Kolor AI",`<textarea id="aiprompt" placeholder="Напишите запрос..."></textarea><button id="askai">Спросить</button><p id="aianswer"></p>`);
+ if(which==="ai")modal("Kolor AI",`<div id="ai-log" style="display:flex;flex-direction:column;gap:9px;max-height:48dvh;overflow:auto;padding:4px 0"><p style="color:#aa9db8;font-size:12px">Привет! Я Kolor AI. Задай вопрос — отвечу прямо здесь.</p></div><textarea id="aiprompt" maxlength="4000" placeholder="Напишите сообщение..."></textarea><button id="askai">Отправить</button><p id="aianswer" style="font-size:12px;color:#ffb4c4"></p>`);
  if(which==="cloud"){modal("Kolor Cloud",`<input id="cloudfile" type="file"><button id="cloudupload">Загрузить в облако</button><div id="cloudlist"></div>`);renderCloudList()}
  if(which==="bots")modal("Kolor Bots",`<input id="botname" placeholder="Имя бота"><button id="createbot">Создать бота</button><p id="bottoken"></p><div>${db.bots.filter(b=>b.owner===me.id).map(b=>`<p>${esc(b.name)}</p>`).join("")}</div>`);
  if(which==="admin")modal("Локальная панель",`<p>Статистика только этого браузера.</p><button id="stats">Показать статистику</button><pre id="statsout"></pre>`);
