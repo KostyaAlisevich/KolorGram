@@ -193,7 +193,7 @@ function renderAdminPanel(){
     </div>
     <button id="admusers">👥 Пользователи и роли</button>
     <button id="admtickets">🎧 Обращения поддержки (${stats.tickets})</button>
-    <button id="admcoins">🪙 Управление коинами</button>
+    ${canManageRoles()?'<button id="admcoins">🪙 Управление коинами</button>':""}
     ${hasRole("creator")?'<button id="admshop">🛍 Управление магазином</button>':""}
     <button id="admmod">🛡 Модерация</button>
     <button id="admtools">⚙ Инструменты создателя</button>
@@ -870,6 +870,8 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="admcoins")openCoinAdmin();
  if(e.target.id==="admshop")openShopManagement();
  if(e.target.id==="shop-product-create")await saveShopProduct();
+ if(e.target.dataset.shopEdit)await editShopProduct(e.target.dataset.shopEdit);
+ if(e.target.id==="shop-product-update")await updateShopProduct();
  if(e.target.dataset.shopDelete)await deleteShopProduct(e.target.dataset.shopDelete);
  if(e.target.dataset.shopBuy)await buyShopProduct(e.target.dataset.shopBuy);
  if(e.target.id==="support-close-ticket"){
@@ -1109,6 +1111,23 @@ async function saveShopProduct(){
  if(error){if(button)button.disabled=false;return toast("Не удалось добавить товар: "+error.message)}
  toast("Товар добавлен в магазин");await openShopManagement();
 }
+async function editShopProduct(id){
+ if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
+ const {data:p,error}=await supabaseClient.from("kg_shop_products").select("id,name,description,price,image_url,stock,is_active").eq("id",id).maybeSingle();
+ if(error||!p)return toast("Не удалось открыть товар: "+(error?.message||"товар не найден"));
+ modal("Редактировать товар",'<input id="shop-edit-id" type="hidden" value="\u0027+esc(p.id)+\u0027"><input id="shop-edit-name" maxlength="80" value="\u0027+esc(p.name)+\u0027" placeholder="Название"><textarea id="shop-edit-description" maxlength="500" placeholder="Описание">\u0027+esc(p.description||"")+\u0027</textarea><input id="shop-edit-price" type="number" min="1" step="1" value="\u0027+Number(p.price)+\u0027" placeholder="Цена"><input id="shop-edit-image" type="url" value="\u0027+esc(p.image_url||"")+\u0027" placeholder="Ссылка на изображение"><input id="shop-edit-stock" type="number" min="0" step="1" value="\u0027+(p.stock===null?"":p.stock)+\u0027" placeholder="Остаток (пусто — без ограничений)"><label style="display:flex;gap:8px;align-items:center"><input id="shop-edit-active" type="checkbox" \u0027+(p.is_active?"checked":"")+' style="width:auto"> Показывать в магазине</label><button id="shop-product-update">Сохранить изменения</button>');
+}
+async function updateShopProduct(){
+ if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
+ const id=$("#shop-edit-id")?.value,name=$("#shop-edit-name")?.value.trim(),description=$("#shop-edit-description")?.value.trim()||"",price=Number($("#shop-edit-price")?.value),image=safeHttpUrl($("#shop-edit-image")?.value.trim()),stockText=$("#shop-edit-stock")?.value.trim(),stock=stockText===""?null:Number(stockText),is_active=!!$("#shop-edit-active")?.checked;
+ if(!id||!name||name.length>80)return toast("Укажите название товара (до 80 символов)");
+ if(!Number.isSafeInteger(price)||price<1||price>100000000)return toast("Проверьте цену товара");
+ if(stock!==null&&(!Number.isSafeInteger(stock)||stock<0))return toast("Проверьте остаток товара");
+ const button=$("#shop-product-update");if(button)button.disabled=true;
+ const {error}=await supabaseClient.from("kg_shop_products").update({name,description,price,image_url:image||null,stock,is_active,updated_at:new Date().toISOString()}).eq("id",id);
+ if(error){if(button)button.disabled=false;return toast("Не удалось сохранить товар: "+error.message)}
+ toast("Товар обновлён");await openShopManagement();
+}
 async function deleteShopProduct(id){
  if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
  if(!confirm("Удалить товар из каталога?"))return;
@@ -1120,7 +1139,7 @@ async function openShopManagement(){
  if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
  const {data:products,error}=await supabaseClient.from("kg_shop_products").select("id,name,price,stock,is_active").order("created_at",{ascending:false});
  if(error)return toast("Не удалось загрузить товары: "+error.message);
- const rows=(products||[]).map(p=>'<div class="admin-row"><b>'+esc(p.name)+'</b><br>'+Number(p.price).toLocaleString("ru-RU")+' 🪙 · '+(p.stock===null?"Без ограничений":"Остаток: "+p.stock)+' · '+(p.is_active?"В продаже":"Скрыт")+'<br><button class="danger" data-shop-delete="'+esc(p.id)+'">Убрать из магазина</button></div>').join("")||'<p class="empty">Товаров пока нет.</p>';
+ const rows=(products||[]).map(p=>'<div class="admin-row"><b>'+esc(p.name)+'</b><br>'+Number(p.price).toLocaleString("ru-RU")+' 🪙 · '+(p.stock===null?"Без ограничений":"Остаток: "+p.stock)+' · '+(p.is_active?"В продаже":"Скрыт")+'<br><button data-shop-edit="'+esc(p.id)+'">Изменить</button><button class="danger" data-shop-delete="'+esc(p.id)+'">Убрать из магазина</button></div>').join("")||'<p class="empty">Товаров пока нет.</p>';
  modal("Управление магазином",'<p style="font-size:12px;color:#b9abc8">Только создатель может добавлять и убирать товары. Пустой остаток означает неограниченное количество.</p><h3>Добавить товар</h3><input id="shop-name" maxlength="80" placeholder="Название товара"><textarea id="shop-description" maxlength="500" placeholder="Описание товара"></textarea><input id="shop-price" type="number" min="1" step="1" placeholder="Цена в коинах"><input id="shop-image" type="url" placeholder="Ссылка на изображение (необязательно)"><input id="shop-stock" type="number" min="0" step="1" placeholder="Количество (пусто — без ограничений)"><button id="shop-product-create">Добавить товар</button><hr><h3>Товары</h3>'+rows);
 }
 async function buyShopProduct(id){
