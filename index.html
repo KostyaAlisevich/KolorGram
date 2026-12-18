@@ -1147,11 +1147,13 @@ async function loadRemoteChats(){
  if(meErr)throw meErr;
  const ids=[...new Set((members||[]).map(x=>x.chat_id))];
  if(!ids.length){db.chats=[];await loadSupportChats();refreshChats();if(active&&!db.chats.some(c=>String(c.id)===String(active.id))){active=null;$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat")}return}
- const [{data:chatRows,error:cErr},{data:msgRows,error:mErr},{data:allMembers,error:cmErr}]=await Promise.all([
+ const [chatResult,messageResult,membersResult]=await Promise.all([
   supabaseClient.from("chats").select("id,title,type,created_by,created_at,is_public,is_official").in("id",ids).order("created_at"),
   supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id,sender_community_name").in("chat_id",ids).order("created_at",{ascending:false}).limit(1000),
   supabaseClient.from("chat_members").select("chat_id,user_id,member_role").in("chat_id",ids)
  ]);
+ const {data:chatRows,error:cErr}=chatResult;let {data:msgRows,error:mErr}=messageResult;const {data:allMembers,error:cmErr}=membersResult;
+ if(mErr&&String(mErr.message||"").includes("sender_community_name")){const fallback=await supabaseClient.from("messages").select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,edited_at,reply_to_id").in("chat_id",ids).order("created_at",{ascending:false}).limit(1000);msgRows=fallback.data;mErr=fallback.error;}
  if(cErr)throw cErr;if(mErr)throw mErr;if(cmErr)throw cmErr;
  const byChat=new Map();for(const r of (msgRows||[])){const a=byChat.get(r.chat_id)||[];a.push({id:r.id,chat_id:r.chat_id,sender_id:r.sender_id,body:r.content||"",created_at:r.created_at,edited_at:r.edited_at,reply_to_id:r.reply_to_id,file_url:r.file_url,fileName:r.file_name,message_type:r.message_type,sender_community_name:r.sender_community_name||null,reactions:{},remote:true});byChat.set(r.chat_id,a)}for(const list of byChat.values())list.reverse();
  const messageIds=(msgRows||[]).map(m=>m.id);
@@ -1528,7 +1530,7 @@ async function sendMessage(body, fileData=null, fileName="",chatOverride=active)
   }catch(err){toast("Не удалось загрузить файл: "+err.message);return false}
  }
  const payload={chat_id:chat.id,sender_id:me.supabaseId,content:body||"",message_type:kind,file_url:filePath,file_name:fileName||null,reply_to_id:kgReplyTarget&&String(kgReplyTarget.chatId)===String(chat.id)?kgReplyTarget.id:null};
- const {data,error}=await supabaseClient.from("messages").insert(payload).select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at,sender_community_name").single();
+ const {data,error}=await supabaseClient.from("messages").insert(payload).select("id,chat_id,sender_id,content,message_type,file_url,file_name,created_at").single();
  if(error){if(filePath)await supabaseClient.storage.from("attachments").remove([filePath]);toast("Не удалось отправить сообщение: "+error.message);return false}
  const m={id:data.id,chat_id:data.chat_id,sender_id:data.sender_id,body:data.content||"",created_at:data.created_at,reply_to_id:data.reply_to_id||payload.reply_to_id,edited_at:data.edited_at,file_url:data.file_url,fileName:data.file_name,message_type:data.message_type,sender_community_name:data.sender_community_name||null,reactions:{},remote:true};
  if(filePath){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(filePath,86400);if(!signed.error)m.fileHref=signed.data.signedUrl;}
