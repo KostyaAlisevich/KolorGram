@@ -674,8 +674,8 @@ function subscribeRemote(){
   $("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());
   if(me.banned){toast("Аккаунт заблокирован администрацией KolorGram");if(activeCall)await finishAudioCall("ended");await supabaseClient.auth.signOut();location.reload()}
  })
- .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.id)===String(active.id)||String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
- .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(true)})
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_tickets"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.id)===String(active.id)||String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(isStaff())})
+ .on("postgres_changes",{event:"*",schema:"public",table:"support_replies"},async()=>{await loadSupportChats();chats=visibleChats();if(active?.supportChat){active=chats.find(c=>String(c.supportTicket?.id)===String(active.supportTicket?.id))||active;renderMessages();renderChats()}if($("#modal")&&!$("#modal").classList.contains("hidden")&&$("#modbody").dataset.view==="support")loadSupportCenter(isStaff())})
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
  .on("postgres_changes",{event:"*",schema:"public",table:"calls",filter:"caller_id=eq."+me.supabaseId},payload=>handleCallRow(payload))
  .on("postgres_changes",{event:"*",schema:"public",table:"call_signals",filter:"receiver_id=eq."+me.supabaseId},payload=>handleCallSignal(payload.new))
@@ -1062,14 +1062,18 @@ $("#modbody").addEventListener("click",async e=>{
 
  if(e.target.id==="admusers")showUsersAdmin();
  if(e.target.id==="support-create"){
-   const subject=$("#support-subject").value.trim(),message=$("#support-message").value.trim();
+   const subject=$("#support-subject")?.value.trim(),message=$("#support-message")?.value.trim();
    if(!subject||!message)return toast("Заполните тему и описание");
-   e.target.disabled=true;
-   supabaseClient.rpc("kg_create_support_ticket",{p_subject:subject,p_message:message}).then(async({error})=>{
-     if(error){toast("Не удалось отправить обращение: "+error.message);e.target.disabled=false;return}
-     toast("Обращение отправлено");await loadSupportCenter(false);
-   }).catch(err=>{toast(err.message);e.target.disabled=false});
+   if(subject.length>120||message.length>4000)return toast("Превышена допустимая длина текста");
+   e.target.disabled=true;e.target.textContent="Отправляем…";
+   try{
+    const {error}=await supabaseClient.rpc("kg_create_support_ticket",{p_subject:subject,p_message:message});
+    if(error)throw error;
+    toast("Обращение создано");await loadSupportCenter(false);
+   }catch(err){toast("Не удалось отправить обращение: "+(err.message||"ошибка"));e.target.disabled=false;e.target.textContent="Отправить обращение"}
  }
+ if(e.target.id==="support-refresh")await loadSupportCenter(isStaff());
+ if(e.target.id==="support-back-main")$("#modal").classList.add("hidden");
  if(e.target.dataset.supportOpen){await loadSupportChats();const target=db.chats.find(c=>c.supportChat&&String(c.supportTicket?.id)===String(e.target.dataset.supportOpen));if(target){$("#modal").classList.add("hidden");chats=visibleChats();openChat(target.id)}else openSupportThread(e.target.dataset.supportOpen)}
  if(e.target.id==="coin-issue"){
    if(!hasRole("creator","deputy"))return toast("Недостаточно прав");
@@ -1097,19 +1101,19 @@ $("#modbody").addEventListener("click",async e=>{
    toast("Обращение закрыто");await openSupportThread(ticketId);
  }
  if(e.target.id==="support-reply-send"){
-   const ticketId=e.target.dataset.ticketId,message=$("#support-reply").value.trim();
-   if(!message)return toast("Введите ответ");
-   e.target.disabled=true;
-   supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:ticketId,p_message:message}).then(async({error})=>{
-     if(error){toast("Не удалось отправить ответ: "+error.message);e.target.disabled=false;return}
-     toast("Ответ отправлен");
-     if(isStaff()){const ticket=await supabaseClient.from("support_tickets").select("user_id,subject").eq("id",ticketId).maybeSingle();if(ticket.data?.user_id)await notifyAccount(ticket.data.user_id,"support_reply","Ответ поддержки",'Получен ответ по обращению «'+(ticket.data.subject||"Поддержка")+'».')}
-     await openSupportThread(ticketId);
-   }).catch(err=>{toast(err.message);e.target.disabled=false});
+   const ticketId=e.target.dataset.ticketId,message=$("#support-reply")?.value.trim();
+   if(!message)return toast("Введите текст ответа");
+   if(message.length>4000)return toast("Сообщение слишком длинное");
+   e.target.disabled=true;e.target.textContent="Отправляем…";
+   try{
+    const {error}=await supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:ticketId,p_message:message});
+    if(error)throw error;
+    toast("Ответ отправлен");await openSupportThread(ticketId);
+   }catch(err){toast("Не удалось отправить ответ: "+(err.message||"ошибка"));e.target.disabled=false;e.target.textContent="Отправить ответ"}
  }
  if(e.target.id==="support-back")loadSupportCenter(isStaff());
  if(e.target.id==="admusers")showUsersAdmin();
- if(e.target.id==="admtickets")loadSupportCenter(true);
+ if(e.target.id==="admtickets")loadSupportCenter(isStaff());
  if(e.target.id==="admmod")showModeration();
  if(e.target.id==="admtools")showCreatorTools();
  if(e.target.id==="admaudit"){
