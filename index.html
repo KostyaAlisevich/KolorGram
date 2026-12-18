@@ -116,10 +116,62 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 .community-card{background:#241c30;border:1px solid #443451;border-radius:14px;padding:12px;margin:9px 0}.community-head{display:flex;gap:10px;align-items:center}.community-avatar{width:48px;height:48px;border-radius:14px;object-fit:cover;background:#4c3568;display:grid;place-items:center;font-size:20px;flex:none}.community-head>div{min-width:0;flex:1}.community-head small,.community-meta{color:#ad9fba;font-size:11px}.community-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.community-actions button{margin:0!important}.community-post{background:#211a2b;border:1px solid #40334e;border-radius:14px;padding:13px;margin:10px 0}.community-post img{max-width:100%;max-height:340px;object-fit:contain;border-radius:10px}.community-post small{color:#ac9db9}.community-post p{white-space:pre-wrap;overflow-wrap:anywhere}.community-role{font-size:10px;color:#d6baff;background:#493264;border-radius:20px;padding:3px 7px}
+
+/* KG_MULTIPAGE_SHELL_V1 */
+.kg-sidebar-nav{padding:12px 13px;border-bottom:1px solid #30263a;display:flex;flex-direction:column;gap:4px}
+.kg-sidebar-nav button{width:100%;display:flex;align-items:center;gap:11px;text-align:left;border:1px solid transparent;border-radius:10px;background:transparent;color:#ded4e9;padding:10px 12px;font-size:12px}
+.kg-sidebar-nav button span{width:25px;height:25px;display:grid;place-items:center;background:#2b2038;border-radius:8px;font-size:14px}
+.kg-sidebar-nav button:hover,.kg-sidebar-nav button.active{background:#2b2039;border-color:#4a365e;color:#fff}
+.kg-sidebar-nav button.active span{background:#674394}
+.kg-nav-caption{margin-top:8px}
+.kg-page{flex:1;min-height:0;overflow:auto;padding:clamp(14px,3vw,30px);background:radial-gradient(ellipse at 60% 0,#291b39 0%,transparent 55%),#100d16}
+.kg-page-head{display:flex;align-items:center;gap:12px;margin:0 0 20px}
+.kg-page-head button{border:1px solid #463653;border-radius:10px;background:#251c30;color:#fff;padding:9px 12px}
+.kg-page-head h1{font-size:22px;margin:0;letter-spacing:-.4px}
+.kg-page-head p{margin:4px 0 0;color:#a99bb8;font-size:12px}
+.kg-page-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.kg-page-card{background:#1b1524;border:1px solid #3b2d4a;border-radius:16px;padding:16px;min-width:0}
+.kg-page-card h3{margin:0 0 7px;font-size:15px}
+.kg-page-card p{color:#b7aabd;font-size:12px;line-height:1.55;margin:5px 0 12px}
+.kg-page-card button,.kg-page button.kg-action{border:1px solid #5b4374;border-radius:10px;background:#39264e;color:#fff;padding:9px 12px;font-size:12px}
+.kg-page-list{display:flex;flex-direction:column;gap:8px}
+.kg-page-row{display:flex;align-items:center;gap:11px;padding:11px;background:#1b1524;border:1px solid #382b46;border-radius:13px;min-width:0}
+.kg-page-avatar{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;background:#493265;overflow:hidden;font-weight:700}
+.kg-page-avatar img{width:100%;height:100%;object-fit:cover}
+.kg-page-row>div:nth-child(2){min-width:0;flex:1}
+.kg-page-row b,.kg-page-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kg-page-row small{color:#a99bb8;font-size:11px;margin-top:4px}
+.kg-page-row button{flex:none}
+.kg-page-empty{padding:30px 16px;text-align:center;color:#a99bb8;background:#1b1524;border:1px dashed #493858;border-radius:15px}
+.kg-page-search{max-width:520px;margin:0 0 14px}
+.app.kg-page-active .chathead,.app.kg-page-active #welcome,.app.kg-page-active #chatview{display:none!important}
+.app.kg-page-active #kg-page{display:block}
+@media(min-width:701px){.app.kg-page-active .side .stories,.app.kg-page-active .side .search,.app.kg-page-active .side>nav,.app.kg-page-active .side .chats,.app.kg-page-active .side footer{display:none}}
+@media(max-width:700px){
+ .kg-sidebar-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:8px 9px}
+ .kg-sidebar-nav .service-title{grid-column:1/-1;margin:3px 0}
+ .kg-sidebar-nav button{flex-direction:column;justify-content:center;gap:4px;padding:7px 2px;font-size:9px;min-height:53px;text-align:center}
+ .kg-sidebar-nav button span{width:23px;height:23px}
+ .app.kg-page-active .side{display:none}
+ .app.kg-page-active .main{display:flex;height:100dvh}
+ .kg-page{padding:15px 12px calc(18px + env(safe-area-inset-bottom))}
+ .kg-page-head h1{font-size:19px}
+}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
-<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="notifications-btn" class="notify-btn" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span id="notifications-count" class="notify-count hidden">0</span></button><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="service-nav"><div class="service-title">СЕРВИСЫ</div><div class="service-grid"><button data-panel="ai"><span>✦</span>Kolor AI</button><button data-panel="theme"><span>◐</span>Оформление</button><button data-panel="shop"><span>🪙</span>Магазин</button><button id="communities-open"><span>👥</span>Сообщества</button></div></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 4.0 · онлайн</footer></aside><main class="main"><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call" title="Аудиозвонок">☎</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
+<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="notifications-btn" class="notify-btn" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span id="notifications-count" class="notify-count hidden">0</span></button><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="kg-sidebar-nav" aria-label="Навигация">
+ <div class="service-title">МЕНЮ</div>
+ <button data-kg-route="messages"><span>💬</span>Сообщения</button>
+ <button data-kg-route="contacts"><span>👤</span>Контакты</button>
+ <button data-kg-route="communities"><span>👥</span>Сообщества</button>
+ <button data-kg-route="calls"><span>☎</span>Звонки</button>
+ <button data-kg-route="notifications"><span>🔔</span>Уведомления</button>
+ <div class="service-title kg-nav-caption">СЕРВИСЫ</div>
+ <button data-kg-route="services"><span>✦</span>Сервисы</button>
+ <button data-kg-route="profile"><span>◉</span>Мой профиль</button>
+ <button data-kg-route="settings"><span>⚙</span>Настройки</button>
+</div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 4.0 · онлайн</footer></aside><main class="main"><section id="kg-page" class="kg-page hidden"></section><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call" title="Аудиозвонок">☎</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main></div>
 <div id="modal" class="modal hidden"><div class="modalbox"><button id="close">✕</button><h2 id="modtitle">KolorGram</h2><div id="modbody"></div></div></div><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 window.kgSwitchAuthMode=function(next){
@@ -1543,6 +1595,98 @@ document.addEventListener("change",async e=>{
 });
 document.addEventListener("input",e=>{
  if(e.target.id==="kg-community-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(v=>String(v||"").toLowerCase().includes(q))).map(c=>kgCommunityCard(c,null)).join("")}
+});
+
+
+/* Multi-page navigation; hash routes keep this static Vercel app deployable without server rewrites. */
+const KG_ROUTES=["messages","contacts","communities","calls","notifications","services","profile","settings"];
+const KG_ROUTE_META={
+ messages:["Сообщения","Ваши личные чаты, группы и каналы"],
+ contacts:["Контакты","Люди, с которыми можно начать общение"],
+ communities:["Сообщества","Группы и публичные страницы KolorGram"],
+ calls:["Звонки","Быстрый переход к аудиозвонкам"],
+ notifications:["Уведомления","Все события и сообщения аккаунта"],
+ services:["Сервисы","Дополнительные возможности KolorGram"],
+ profile:["Мой профиль","Ваша страница и публикации"],
+ settings:["Настройки","Оформление и параметры приложения"]
+};
+function kgNavigate(route){
+ if(!KG_ROUTES.includes(route))route="messages";
+ if(location.hash==="#/"+route){kgRenderRoute(route);return}
+ location.hash="#/"+route;
+}
+function kgRoute(){const route=(location.hash||"").replace(/^#\/?/,"").split("?")[0];return KG_ROUTES.includes(route)?route:"messages"}
+function kgPageHeader(route){
+ const meta=KG_ROUTE_META[route];
+ return '<div class="kg-page-head"><button data-kg-route="messages" aria-label="Назад">←</button><div><h1>'+esc(meta[0])+'</h1><p>'+esc(meta[1])+'</p></div></div>';
+}
+function kgPersonRow(u,action){
+ const avatar=safeHttpUrl(u.avatarUrl||u.avatar_url),name=u.displayName||u.display_name||u.username||"Пользователь";
+ return '<div class="kg-page-row"><div class="kg-page-avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="">':esc(name.slice(0,1).toUpperCase()))+'</div><div><b>'+esc(name)+(u.verified?' ✓':'')+'</b><small>@'+esc(u.username||"")+'</small></div>'+action+'</div>';
+}
+async function kgRenderRoute(route=kgRoute()){
+ const app=$("#app"),page=$("#kg-page");if(!app||!page||!me)return;
+ app.classList.toggle("kg-page-active",route!=="messages");
+ app.classList.toggle("openchat",route!=="messages");
+ document.querySelectorAll("[data-kg-route]").forEach(b=>b.classList.toggle("active",b.dataset.kgRoute===route));
+ if(route==="messages"){page.classList.add("hidden");return}
+ page.classList.remove("hidden");page.innerHTML=kgPageHeader(route)+'<div class="kg-page-empty">Загрузка…</div>';
+ try{
+  if(route==="contacts"){
+   const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
+   page.innerHTML=kgPageHeader(route)+'<input class="kg-page-search" id="kg-contact-search" placeholder="Поиск по имени или логину"><div class="kg-page-list" id="kg-contact-list">'+people.map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")+'</div>'+(people.length?'':'<div class="kg-page-empty">Пользователей пока не найдено.</div>');
+  }else if(route==="communities"){
+   const {data:rows,error}=await supabaseClient.from("kg_communities").select("id,name,slug,description,avatar_url,kind,is_private,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
+   const {data:mine,error:memberError}=await supabaseClient.from("kg_community_members").select("community_id,role").eq("user_id",me.supabaseId);if(memberError)throw memberError;
+   const roleMap=new Map((mine||[]).map(x=>[String(x.community_id),x.role]));
+   kgCommunityCache=rows||[];
+   page.innerHTML=kgPageHeader(route)+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input class="kg-page-search" id="kg-community-page-search" placeholder="Поиск сообществ" style="margin:0;flex:1"><button class="kg-action" id="kg-page-community-create">＋ Создать</button></div><div class="kg-page-list" id="kg-community-page-list">'+kgCommunityCache.map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(c.avatar_url?'<img src="'+esc(c.avatar_url)+'">':esc((c.name||"K")[0].toUpperCase()))+'</div><div><b>'+esc(c.name)+'</b><small>'+(c.kind==="public"?"Публичная страница":"Группа")+' · '+(c.is_private?"Закрытая":"Открытая")+' · '+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-community-open="'+esc(c.id)+'">Открыть</button>'+(roleMap.has(String(c.id))?'<span class="community-role">'+esc(KG_COMMUNITY_ROLE[roleMap.get(String(c.id))]||"Участник")+'</span>':'<button class="kg-action" data-kg-community-join="'+esc(c.id)+'">Вступить</button>')+'</div>').join("")+'</div>'+(kgCommunityCache.length?'':'<div class="kg-page-empty">Пока нет сообществ. Создай первое!</div>');
+  }else if(route==="notifications"){
+   await loadNotifications();
+   const rows=notificationRows.map(n=>'<div class="kg-page-card"><b>'+esc(n.title||"Уведомление")+'</b><p>'+esc(n.body||"")+'</p><small>'+esc(new Date(n.created_at).toLocaleString("ru-RU"))+'</small>'+(n.is_read?'':'<div><button data-kg-notification-read="'+esc(n.id)+'">Отметить прочитанным</button></div>')+'</div>').join("");
+   page.innerHTML=kgPageHeader(route)+'<div style="display:flex;gap:8px;margin-bottom:12px"><button class="kg-action" id="kg-notifications-refresh">Обновить</button><button class="kg-action" id="kg-notifications-all">Прочитать все</button></div><div class="kg-page-grid">'+(rows||'<div class="kg-page-empty">Уведомлений пока нет.</div>')+'</div>';
+  }else if(route==="profile"){
+   const avatar=safeHttpUrl(me.avatarUrl||me.avatar_url);
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-card"><div class="kg-page-avatar" style="width:76px;height:76px;font-size:26px">'+(avatar?'<img src="'+esc(avatar)+'">':esc((me.displayName||me.username||"K").slice(0,1).toUpperCase()))+'</div><h2>'+esc(me.displayName||me.username)+(me.verified?' ✓':'')+'</h2><p>@'+esc(me.username)+'</p><p>'+esc(me.bio||"Добавь информацию о себе в профиле.")+'</p><button class="kg-action" id="kg-open-my-profile">Открыть и редактировать профиль</button></div>';
+  }else if(route==="settings"){
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-grid"><div class="kg-page-card"><h3>Оформление</h3><p>Выбери цветовую тему приложения.</p><select id="kg-theme-select"><option value="violet">Фиолетовая</option><option value="midnight">Ночная</option><option value="ocean">Океан</option><option value="rose">Розовая</option></select><button class="kg-action" id="kg-theme-save">Сохранить тему</button></div><div class="kg-page-card"><h3>Аккаунт</h3><p>Вход выполнен как @'+esc(me.username)+'</p><p>Сессия сохраняется через Supabase Auth.</p><button class="kg-action" id="kg-open-profile-settings">Профиль</button><button class="kg-action" id="kg-logout">Выйти из аккаунта</button></div><div class="kg-page-card"><h3>Поддержка</h3><p>Сообщи о проблеме или задай вопрос команде KolorGram.</p><button class="kg-action" id="kg-open-support">Открыть поддержку</button></div></div>';
+   $("#kg-theme-select").value=me.theme||"violet";
+  }else if(route==="services"){
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-grid"><div class="kg-page-card"><h3>✦ Kolor AI</h3><p>Умный помощник прямо в мессенджере.</p><button class="kg-action" data-kg-service="ai">Открыть Kolor AI</button></div><div class="kg-page-card"><h3>🪙 Магазин</h3><p>Коины, подарки и товары аккаунта.</p><button class="kg-action" data-kg-service="shop">Открыть магазин</button></div><div class="kg-page-card"><h3>🎁 Подарки</h3><p>Каталог подарков и твой инвентарь.</p><button class="kg-action" id="kg-open-gifts">Мои подарки</button></div><div class="kg-page-card"><h3>🎨 Темы</h3><p>Настрой внешний вид KolorGram.</p><button class="kg-action" data-kg-route="settings">Настроить тему</button></div></div>';
+  }else if(route==="calls"){
+   const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-card"><h3>Аудиозвонки</h3><p>Чтобы позвонить, выбери контакт и открой личный чат. Кнопка телефона находится в верхней панели беседы.</p><button class="kg-action" data-kg-route="contacts">Выбрать контакт</button></div><h3 style="margin:22px 0 10px">Контакты для звонка</h3><div class="kg-page-list">'+people.slice(0,30).map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Открыть чат</button>')).join("")+'</div>';
+  }
+ }catch(err){console.error("KolorGram page:",err);page.innerHTML=kgPageHeader(route)+'<div class="kg-page-empty">Не удалось загрузить раздел: '+esc(err.message||String(err))+'</div><button class="kg-action" data-kg-route="'+esc(route)+'">Повторить</button>'}
+}
+window.addEventListener("hashchange",()=>kgRenderRoute());
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ try{
+  if(b.dataset.kgRoute){kgNavigate(b.dataset.kgRoute);return}
+  if(b.dataset.kgContactProfile){await openProfile(b.dataset.kgContactProfile);return}
+  if(b.dataset.kgContactMessage){
+   const id=b.dataset.kgContactMessage,existing=db.chats.find(c=>c.type==="direct"&&(c.members||[]).some(x=>String(x)===String(id))&&(c.members||[]).some(x=>String(x)===String(me.supabaseId)));
+   if(existing){kgNavigate("messages");openChat(existing.id)}else await createRemoteChat("direct","",[id]);return;
+  }
+  if(b.dataset.kgCommunityOpen){await kgOpenCommunity(b.dataset.kgCommunityOpen);return}
+  if(b.dataset.kgCommunityJoin){await kgJoinCommunity(b.dataset.kgCommunityJoin);return}
+  if(b.id==="kg-page-community-create"){kgCommunities();return}
+  if(b.id==="kg-open-my-profile"||b.id==="kg-open-profile-settings"){await openProfile(me.supabaseId);return}
+  if(b.id==="kg-open-support"){loadSupportCenter(false);return}
+  if(b.id==="kg-open-gifts"){await openGiftInventory(me.supabaseId);return}
+  if(b.id==="kg-notifications-refresh"){await kgRenderRoute("notifications");return}
+  if(b.id==="kg-notifications-all"){const {error}=await supabaseClient.from("kg_notifications").update({is_read:true}).eq("user_id",me.supabaseId).eq("is_read",false);if(error)return toast(error.message);await kgRenderRoute("notifications");return}
+  if(b.dataset.kgNotificationRead){const {error}=await supabaseClient.from("kg_notifications").update({is_read:true}).eq("id",b.dataset.kgNotificationRead).eq("user_id",me.supabaseId);if(error)return toast(error.message);await kgRenderRoute("notifications");return}
+  if(b.id==="kg-theme-save"){me.theme=$("#kg-theme-select").value;document.documentElement.dataset.theme=me.theme;persistUser();toast("Тема сохранена");return}
+  if(b.id==="kg-logout"){$("#logout").click();return}
+  if(b.dataset.kgService==="ai"){panels("ai");return}
+  if(b.dataset.kgService==="shop"){openCoinShop();return}
+ }catch(err){console.error(err);toast("Ошибка: "+(err.message||String(err)))}
+});
+document.addEventListener("input",e=>{
+ if(e.target.id==="kg-contact-search"){const q=e.target.value.toLowerCase(),list=$("#kg-contact-list");if(list)list.innerHTML=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned&&[u.username,u.displayName].some(x=>String(x||"").toLowerCase().includes(q))).map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
+ if(e.target.id==="kg-community-page-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-page-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(x=>String(x||"").toLowerCase().includes(q))).map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+esc((c.name||"K")[0].toUpperCase())+'</div><div><b>'+esc(c.name)+'</b><small>'+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-community-open="'+esc(c.id)+'">Открыть</button></div>').join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
 });
 
 </script></body></html>
