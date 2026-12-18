@@ -551,7 +551,7 @@ async function start(){
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
  $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());renderMyAvatar();subscribeNotifications().catch(console.warn);
- refreshChats();loadStories();
+ refreshChats();loadStories();kgRenderRoute();
  if(window.kgStartupError){toast("Вы вошли в аккаунт, но данные пока не загрузились. Проверьте интернет и обновите страницу.");window.kgStartupError=null;}
 }
 function renderMyAvatar(){
@@ -1640,7 +1640,7 @@ async function kgRenderRoute(route=kgRoute()){
    const {data:mine,error:memberError}=await supabaseClient.from("kg_community_members").select("community_id,role").eq("user_id",me.supabaseId);if(memberError)throw memberError;
    const roleMap=new Map((mine||[]).map(x=>[String(x.community_id),x.role]));
    kgCommunityCache=rows||[];
-   page.innerHTML=kgPageHeader(route)+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input class="kg-page-search" id="kg-community-page-search" placeholder="Поиск сообществ" style="margin:0;flex:1"><button class="kg-action" id="kg-page-community-create">＋ Создать</button></div><div class="kg-page-list" id="kg-community-page-list">'+kgCommunityCache.map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(c.avatar_url?'<img src="'+esc(c.avatar_url)+'">':esc((c.name||"K")[0].toUpperCase()))+'</div><div><b>'+esc(c.name)+'</b><small>'+(c.kind==="public"?"Публичная страница":"Группа")+' · '+(c.is_private?"Закрытая":"Открытая")+' · '+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-community-open="'+esc(c.id)+'">Открыть</button>'+(roleMap.has(String(c.id))?'<span class="community-role">'+esc(KG_COMMUNITY_ROLE[roleMap.get(String(c.id))]||"Участник")+'</span>':'<button class="kg-action" data-kg-community-join="'+esc(c.id)+'">Вступить</button>')+'</div>').join("")+'</div>'+(kgCommunityCache.length?'':'<div class="kg-page-empty">Пока нет сообществ. Создай первое!</div>');
+   page.innerHTML=kgPageHeader(route)+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><input class="kg-page-search" id="kg-community-page-search" placeholder="Поиск сообществ" style="margin:0;flex:1"><button class="kg-action" id="kg-page-community-create">＋ Создать</button></div><div class="kg-page-list" id="kg-community-page-list">'+kgCommunityCache.map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(c.avatar_url?'<img src="'+esc(c.avatar_url)+'">':esc((c.name||"K")[0].toUpperCase()))+'</div><div><b>'+esc(c.name)+'</b><small>'+(c.kind==="public"?"Публичная страница":"Группа")+' · '+(c.is_private?"Закрытая":"Открытая")+' · '+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-page-community-open="'+esc(c.id)+'">Открыть</button>'+(roleMap.has(String(c.id))?'<span class="community-role">'+esc(KG_COMMUNITY_ROLE[roleMap.get(String(c.id))]||"Участник")+'</span>':'<button class="kg-action" data-kg-page-community-join="'+esc(c.id)+'">Вступить</button>')+'</div>').join("")+'</div>'+(kgCommunityCache.length?'':'<div class="kg-page-empty">Пока нет сообществ. Создай первое!</div>');
   }else if(route==="notifications"){
    await loadNotifications();
    const rows=notificationRows.map(n=>'<div class="kg-page-card"><b>'+esc(n.title||"Уведомление")+'</b><p>'+esc(n.body||"")+'</p><small>'+esc(new Date(n.created_at).toLocaleString("ru-RU"))+'</small>'+(n.is_read?'':'<div><button data-kg-notification-read="'+esc(n.id)+'">Отметить прочитанным</button></div>')+'</div>').join("");
@@ -1669,8 +1669,8 @@ document.addEventListener("click",async e=>{
    const id=b.dataset.kgContactMessage,existing=db.chats.find(c=>c.type==="direct"&&(c.members||[]).some(x=>String(x)===String(id))&&(c.members||[]).some(x=>String(x)===String(me.supabaseId)));
    if(existing){kgNavigate("messages");openChat(existing.id)}else await createRemoteChat("direct","",[id]);return;
   }
-  if(b.dataset.kgCommunityOpen){await kgOpenCommunity(b.dataset.kgCommunityOpen);return}
-  if(b.dataset.kgCommunityJoin){await kgJoinCommunity(b.dataset.kgCommunityJoin);return}
+  if(b.dataset.kgPageCommunityOpen){await kgOpenCommunity(b.dataset.kgCommunityOpen);return}
+  if(b.dataset.kgPageCommunityJoin){await kgJoinCommunity(b.dataset.kgCommunityJoin);return}
   if(b.id==="kg-page-community-create"){kgCommunities();return}
   if(b.id==="kg-open-my-profile"||b.id==="kg-open-profile-settings"){await openProfile(me.supabaseId);return}
   if(b.id==="kg-open-support"){loadSupportCenter(false);return}
@@ -1686,7 +1686,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("input",e=>{
  if(e.target.id==="kg-contact-search"){const q=e.target.value.toLowerCase(),list=$("#kg-contact-list");if(list)list.innerHTML=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned&&[u.username,u.displayName].some(x=>String(x||"").toLowerCase().includes(q))).map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
- if(e.target.id==="kg-community-page-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-page-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(x=>String(x||"").toLowerCase().includes(q))).map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+esc((c.name||"K")[0].toUpperCase())+'</div><div><b>'+esc(c.name)+'</b><small>'+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-community-open="'+esc(c.id)+'">Открыть</button></div>').join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
+ if(e.target.id==="kg-community-page-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-page-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(x=>String(x||"").toLowerCase().includes(q))).map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+esc((c.name||"K")[0].toUpperCase())+'</div><div><b>'+esc(c.name)+'</b><small>'+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-page-community-open="'+esc(c.id)+'">Открыть</button></div>').join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
 });
 
 </script></body></html>
