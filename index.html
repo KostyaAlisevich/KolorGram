@@ -1521,7 +1521,9 @@ async function sendMessage(body, fileData=null, fileName="",chatOverride=active)
  let filePath=null,kind="text";
  if(fileData){
   try{
-   const blob=await (await fetch(fileData)).blob();
+   const blob=fileData instanceof Blob?fileData:await (await fetch(fileData)).blob();
+   if(!blob.size)throw Error("Файл пустой или не удалось прочитать его содержимое.");
+   if(blob.size>10*1024*1024)throw Error("Максимальный размер вложения — 10 МБ.");
    const safeName=String(fileName||"attachment").replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90)||"attachment";
    filePath=chat.id+"/"+crypto.randomUUID()+"-"+safeName;
    const {error:uploadError}=await supabaseClient.storage.from("attachments").upload(filePath,blob,{contentType:blob.type||"application/octet-stream",upsert:false});
@@ -1624,12 +1626,12 @@ $("#modbody").addEventListener("click",async e=>{
    let avatarBlob=null,coverBlob=null;
    try{
     if(avatarFile){
-     if(!["image/jpeg","image/png","image/webp"].includes(avatarFile.type))throw Error("Выбери JPG, PNG или WEBP.");
+     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(avatarFile.type))throw Error("Выбери JPG, PNG, WEBP или GIF.");
      if(avatarFile.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
      avatarBlob=new Blob([await avatarFile.arrayBuffer()],{type:avatarFile.type});
     }
     if(coverFile){
-     if(!["image/jpeg","image/png","image/webp"].includes(coverFile.type))throw Error("Выбери JPG, PNG или WEBP.");
+     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(coverFile.type))throw Error("Выбери JPG, PNG, WEBP или GIF.");
      if(coverFile.size>5*1024*1024)throw Error("Размер изображения не должен превышать 5 МБ.");
      coverBlob=new Blob([await coverFile.arrayBuffer()],{type:coverFile.type});
     }
@@ -1641,7 +1643,7 @@ $("#modbody").addEventListener("click",async e=>{
    if(currentProfile.error)return toast("Не удалось прочитать профиль: "+currentProfile.error.message);
    async function uploadProfileImage(file,imageBlob,kind){
     if(!file||!imageBlob)return null;
-    const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+    const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":file.type==="image/gif"?"gif":"jpg";
     const path=me.supabaseId+"/"+kind+"-"+Date.now()+"."+ext;
     const {error}=await supabaseClient.storage.from("profile-media").upload(path,imageBlob,{contentType:file.type,upsert:true});
     if(error)throw error;
@@ -1859,12 +1861,14 @@ $("#file").onchange=async()=>{
  const chatId=selectedChat.id,isBot=selectedChat.title==="Kolor Bot";
  if(files.length>10)return toast("За один раз можно отправить не более 10 файлов");
  for(const file of files){
-  if(file.size>3*1024*1024){toast(file.name+": файл больше 3 МБ");continue}
+  if(file.size>10*1024*1024){toast(file.name+": файл больше 10 МБ");continue}
+  if(!file.size){toast(file.name+": файл пустой");continue}
   const isImage=file.type.startsWith("image/");
+  if(isImage&&!["image/jpeg","image/png","image/webp","image/gif","image/avif","image/bmp"].includes(file.type)){toast(file.name+": формат изображения не поддерживается");continue}
   if(isBot&&isImage&&!["image/jpeg","image/png","image/webp"].includes(file.type)){toast("Kolor Bot распознаёт JPG, PNG и WEBP");continue}
-  const data=await new Promise(resolve=>readFile(file,resolve));
-  if(!data)continue;
-  const sent=await sendMessage("",data,file.name,selectedChat);
+  let data=null;
+  if(isBot&&isImage){data=await new Promise(resolve=>readFile(file,resolve));if(!data)continue;}
+  const sent=await sendMessage("",file,file.name,selectedChat);
   if(!sent)continue;
   if(isBot&&isImage){
    const log=String(active?.id)===String(chatId)?$("#messages"):null,pending=log?document.createElement("div"):null;
@@ -2563,7 +2567,7 @@ document.addEventListener("click",async e=>{
   if(memberError)throw memberError;if(!["owner","admin"].includes(member?.role))throw Error("Настройки доступны только владельцу и администратору");
   const {data:current,error:currentError}=await supabaseClient.from("kg_communities").select("avatar_url,cover_url").eq("id",id).single();
   if(currentError)throw currentError;let avatar=current.avatar_url||null,cover=current.cover_url||null;
-  const upload=async(file,kind)=>{if(!file)return null;const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":file.type==="image/gif"?"gif":"jpg";const path="communities/"+id+"/"+kind+"-"+Date.now()+"."+ext;const {error}=await supabaseClient.storage.from("profile-media").upload(path,file,{contentType:file.type,upsert:true});if(error)throw error;return supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl};
+  const upload=async(file,kind)=>{if(!file)return null;if(!["image/png","image/jpeg","image/webp","image/gif"].includes(file.type))throw Error("Формат фото должен быть JPG, PNG, WEBP или GIF");if(file.size>5*1024*1024)throw Error("Фото не должно превышать 5 МБ");const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":file.type==="image/gif"?"gif":"jpg";const path=me.supabaseId+"/communities/"+id+"/"+kind+"-"+Date.now()+"."+ext;const {error}=await supabaseClient.storage.from("profile-media").upload(path,file,{contentType:file.type,upsert:true});if(error)throw error;return supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl};
   const nextAvatar=await upload(avatarFile,"avatar"),nextCover=await upload(coverFile,"cover");if(nextAvatar)avatar=nextAvatar;if(nextCover)cover=nextCover;
   const {error}=await supabaseClient.from("kg_communities").update({name,description,avatar_url:avatar,cover_url:cover}).eq("id",id);
   if(error)throw error;toast("Настройки сообщества сохранены");await kgOpenCommunity(id);
