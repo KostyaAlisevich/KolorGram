@@ -1698,6 +1698,39 @@ document.addEventListener("input",e=>{
 });
 
 
+
+/* KG_MULTIPAGE_INTERACTIONS_V2 */
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ try{
+  if(b.id==="kg-page-community-create"){
+   modal("Создать сообщество",'<input id="kg-community-name" maxlength="60" placeholder="Название"><input id="kg-community-slug" maxlength="40" placeholder="Адрес: latin-letters"><textarea id="kg-community-description" maxlength="500" placeholder="Описание"></textarea><label>Тип</label><select id="kg-community-kind"><option value="group">Группа</option><option value="public">Публичная страница</option></select><label>Доступ</label><select id="kg-community-private"><option value="public">Открытое</option><option value="private">Закрытое</option></select><button id="kg-community-create">Создать</button>');
+  }
+  if(b.dataset.kgPageCommunityOpen)await kgOpenCommunity(b.dataset.kgPageCommunityOpen);
+  if(b.dataset.kgPageCommunityJoin)await kgJoinCommunity(b.dataset.kgPageCommunityJoin);
+  if(b.dataset.kgContactMessage){
+   const u=db.users.find(x=>String(x.supabaseId)===String(b.dataset.kgContactMessage));
+   if(u){await openChat(u.supabaseId);kgNavigate("messages")}
+  }
+  if(b.dataset.kgContactProfile){
+   const u=db.users.find(x=>String(x.supabaseId)===String(b.dataset.kgContactProfile));
+   if(u&&typeof showWall==="function")await showWall(u.supabaseId);
+  }
+ }catch(err){console.error("KolorGram page action",err);toast("Не удалось выполнить действие: "+(err.message||String(err)))}
+});
+document.addEventListener("input",e=>{
+ if(e.target.id==="kg-community-page-search"){
+  const q=e.target.value.trim().toLocaleLowerCase("ru");
+  document.querySelectorAll("#kg-community-page-list .kg-page-row").forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase("ru").includes(q)});
+ }
+ if(e.target.id==="kg-contact-search"){
+  const q=e.target.value.trim().toLocaleLowerCase("ru");
+  const rows=[...document.querySelectorAll("#kg-contact-list .kg-page-row")];
+  let shown=0;rows.forEach(row=>{const match=row.textContent.toLocaleLowerCase("ru").includes(q);row.hidden=!match;if(match)shown++});
+  const count=$("#kg-contact-count");if(count)count.textContent=q?"Найдено: "+shown:"Всего пользователей: "+rows.length;
+ }
+});
+
 /* Multi-page navigation; hash routes keep this static Vercel app deployable without server rewrites. */
 const KG_ROUTES=["messages","contacts","communities","calls","notifications","services","profile","settings"];
 const KG_ROUTE_META={
