@@ -198,6 +198,17 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
  .app.kg-page-active .kg-page{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  .app.kg-page-active .main{padding-bottom:calc(63px + env(safe-area-inset-bottom))}
 }
+/* KG_CONTACTS_PAGE_V2 */
+.kg-contacts-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;flex-wrap:wrap}
+.kg-contacts-toolbar>div{display:flex;flex-direction:column;gap:4px;min-width:150px}
+.kg-contacts-toolbar>div b{font-size:14px}
+.kg-contacts-toolbar>div small{font-size:11px;color:#a99bb8}
+.kg-contacts-toolbar .kg-page-search{flex:1;min-width:min(100%,220px);margin:0}
+#kg-contact-list .kg-page-row{min-height:68px}
+#kg-contact-list .kg-page-row>div:nth-child(2){flex:1;min-width:0}
+#kg-contact-list .kg-page-row>div:nth-child(2) b,#kg-contact-list .kg-page-row>div:nth-child(2) small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#kg-contact-list .kg-page-row>button{flex:none}
+@media(max-width:520px){.kg-contacts-toolbar{align-items:stretch;gap:8px}.kg-contacts-toolbar .kg-page-search{width:100%;min-width:100%}#kg-contact-list .kg-page-row{flex-wrap:wrap}#kg-contact-list .kg-page-row>div:nth-child(2){flex:1 1 calc(100% - 65px)}#kg-contact-list .kg-page-row>button{flex:1}}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
@@ -1671,7 +1682,8 @@ async function kgRenderRoute(route=kgRoute()){
  try{
   if(route==="contacts"){
    const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
-   page.innerHTML=kgPageHeader(route)+'<input class="kg-page-search" id="kg-contact-search" placeholder="Поиск по имени или логину"><div class="kg-page-list" id="kg-contact-list">'+people.map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")+'</div>'+(people.length?'':'<div class="kg-page-empty">Пользователей пока не найдено.</div>');
+   const contactRows=people.map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("");
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-contacts-toolbar"><div><b>Пользователи KolorGram</b><small id="kg-contact-count">Всего пользователей: '+people.length+'</small></div><input class="kg-page-search" id="kg-contact-search" placeholder="Поиск по имени или логину" autocomplete="off"></div><div class="kg-page-list" id="kg-contact-list">'+(contactRows||'<div class="kg-page-empty">Пока нет других пользователей.</div>')+'</div>';
   }else if(route==="communities"){
    const {data:rows,error}=await supabaseClient.from("kg_communities").select("id,name,slug,description,avatar_url,kind,is_private,created_at").order("created_at",{ascending:false}).limit(100);if(error)throw error;
    const {data:mine,error:memberError}=await supabaseClient.from("kg_community_members").select("community_id,role").eq("user_id",me.supabaseId);if(memberError)throw memberError;
@@ -1746,7 +1758,7 @@ document.addEventListener("click",async e=>{
  }catch(err){console.error(err);toast("Ошибка: "+(err.message||String(err)))}
 });
 document.addEventListener("input",e=>{
- if(e.target.id==="kg-contact-search"){const q=e.target.value.toLowerCase(),list=$("#kg-contact-list");if(list)list.innerHTML=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned&&[u.username,u.displayName].some(x=>String(x||"").toLowerCase().includes(q))).map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
+ if(e.target.id==="kg-contact-search"){const q=e.target.value.trim().toLocaleLowerCase("ru"),people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned&&[u.username,u.displayName,u.display_name].some(x=>String(x||"").toLocaleLowerCase("ru").includes(q))),list=$("#kg-contact-list"),count=$("#kg-contact-count");if(count)count.textContent="Найдено пользователей: "+people.length;if(list)list.innerHTML=people.map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-profile="'+esc(u.supabaseId)+'">Профиль</button><button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Написать</button>')).join("")||'<div class="kg-page-empty">По вашему запросу ничего не найдено.</div>'}
  if(e.target.id==="kg-community-page-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-page-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(x=>String(x||"").toLowerCase().includes(q))).map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+esc((c.name||"K")[0].toUpperCase())+'</div><div><b>'+esc(c.name)+'</b><small>'+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-page-community-open="'+esc(c.id)+'">Открыть</button></div>').join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
 });
 
