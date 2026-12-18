@@ -226,6 +226,41 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
  .app.kg-page-active .main{padding-bottom:calc(57px + env(safe-area-inset-bottom))}
 }
 @media(max-width:380px){.kg-bottom-nav button small{font-size:7px;letter-spacing:-.35px}.kg-bottom-nav button span{font-size:16px}}
+
+/* KG_LAYOUT_COMPACT_V2 */
+/* More compact mobile layout: keep the navigation clear of page content. */
+@media(max-width:700px){
+ #app .kg-bottom-nav{
+  min-height:0!important;
+  padding:2px 3px calc(2px + env(safe-area-inset-bottom))!important;
+  gap:0!important;
+  border-radius:0!important;
+ }
+ #app .kg-bottom-nav button{
+  min-height:36px!important;
+  padding:2px 0!important;
+  gap:0!important;
+  border-radius:8px!important;
+ }
+ #app .kg-bottom-nav button span{font-size:15px!important;line-height:16px!important}
+ #app .kg-bottom-nav button small{font-size:7px!important;line-height:9px!important;letter-spacing:-.25px}
+ #app.kg-page-active .main{padding-bottom:calc(43px + env(safe-area-inset-bottom))!important}
+ #app.kg-page-active .kg-page{padding:10px 10px calc(10px + env(safe-area-inset-bottom))!important}
+ #app .kg-page h1{font-size:19px!important;line-height:1.2!important}
+ #app .kg-page h2{font-size:17px!important;line-height:1.25!important}
+ #app .kg-page h3{font-size:14px!important}
+ #app .kg-page p{font-size:12px}
+ #app .kg-page button{min-height:34px;padding:7px 9px;font-size:12px}
+ #app .kg-page input,#app .kg-page textarea,#app .kg-page select{min-height:36px;padding:8px 9px;font-size:13px}
+ #app .kg-page .kg-page-row{min-height:54px;padding:8px!important;gap:8px!important}
+ #app .kg-page .kg-page-search{margin-bottom:9px}
+ #app:not(.kg-page-active) .side{padding-bottom:calc(48px + env(safe-area-inset-bottom))!important}
+}
+@media(max-width:380px){
+ #app .kg-bottom-nav button small{font-size:6.5px!important;letter-spacing:-.35px}
+ #app.kg-page-active .kg-page{padding-left:8px!important;padding-right:8px!important}
+}
+
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
