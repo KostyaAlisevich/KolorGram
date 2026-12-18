@@ -326,7 +326,8 @@ async function openSupportThread(ticketId){
  const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
  const html=all.map(m=>{const u=db.users.find(x=>x.supabaseId===m.sender_id);return `<div class="admin-row"><b>${esc(m.sender_id===me.supabaseId?"Вы":u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"))}</b><p>${esc(m.message||"")}</p><small>${m.created_at?new Date(m.created_at).toLocaleString():""}</small></div>`}).join("");
  const replyBox=t.status==="closed"?'<p class="ticket-closed">Обращение закрыто. Новые ответы недоступны.</p>':`<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button>`;
- const closeButton=isStaff()&&t.status!=="closed"?'<button id="support-close-ticket" data-ticket-id="'+t.id+'">Закрыть обращение</button>':"";
+ const canCloseTicket=isStaff()||t.user_id===me.supabaseId;
+ const closeButton=canCloseTicket&&t.status!=="closed"?'<button id="support-close-ticket" data-ticket-id="'+t.id+'" data-ticket-owner="'+t.user_id+'">Закрыть обращение</button>':"";
  modal("Обращение: "+(t.subject||"Поддержка"),html+replyBox+closeButton+'<button id="support-back">'+(isStaff()?"Назад к очереди":"Назад к обращениям")+"</button>");
  $("#modbody").dataset.view="support";
 }
@@ -942,7 +943,7 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.dataset.shopDelete)await deleteShopProduct(e.target.dataset.shopDelete);
  if(e.target.dataset.shopBuy)await buyShopProduct(e.target.dataset.shopBuy);
  if(e.target.id==="support-close-ticket"){
-   if(!isStaff())return toast("Недостаточно прав");
+   if(!isStaff()&&e.target.dataset.ticketOwner!==me.supabaseId)return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
    if(!confirm("Закрыть это обращение?"))return;
    e.target.disabled=true;
