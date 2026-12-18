@@ -854,7 +854,7 @@ function renderAdminPanel(){
 }
 async function showCommunityMessagingAdmin(){
  if(!isStaff())return toast("Недостаточно прав");
- const communityId="97fc6a20-86ac-4c7b-a821-40e76cadee40",box=$("#modbody");if(!box)return;
+ const communityId="1c645e1a-e7e0-4234-9c56-0a8002eb3d03",box=$("#modbody");if(!box)return;
  box.innerHTML='<p style="color:#b9a9c9">Загружаем сообщество…</p>';
  try{
   const {data:community,error}=await supabaseClient.from("kg_communities").select("id,name").eq("id",communityId).single();if(error)throw error;
@@ -872,7 +872,7 @@ async function sendCommunityAdminMessage(){
  if(!message)return toast("Введите текст сообщения");if(message.length>4000)return toast("Максимум 4000 символов");if(!button)return;
  button.disabled=true;button.textContent="Отправляем…";if(status)status.textContent="";
  try{
-  const rpc=target?await supabaseClient.rpc("kg_community_send_dm",{p_community_id:"97fc6a20-86ac-4c7b-a821-40e76cadee40",p_target_user_id:target,p_message:message}):await supabaseClient.rpc("kg_community_broadcast_dm",{p_community_id:"97fc6a20-86ac-4c7b-a821-40e76cadee40",p_message:message});
+  const rpc=target?await supabaseClient.rpc("kg_community_send_dm",{p_community_id:"1c645e1a-e7e0-4234-9c56-0a8002eb3d03",p_target_user_id:target,p_message:message}):await supabaseClient.rpc("kg_community_broadcast_dm",{p_community_id:"1c645e1a-e7e0-4234-9c56-0a8002eb3d03",p_message:message});
   if(rpc.error)throw rpc.error;
   const result=rpc.data,sent=Number(typeof result==="number"?result:result?.sent_count??result?.count??(target?1:0));
   const note=target?"Сообщение отправлено выбранному пользователю.":"Рассылка отправлена. Получателей: "+(Number.isFinite(sent)?sent:"—")+".";
