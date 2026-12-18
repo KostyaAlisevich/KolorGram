@@ -157,35 +157,30 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
  .kg-page{padding:15px 12px calc(18px + env(safe-area-inset-bottom))}
  .kg-page-head h1{font-size:19px}
 }
-/* KG_BOTTOM_NAV_V1 */
-.kg-bottom-nav{display:none}
+/* KG_BOTTOM_NAV_V2 */
+.kg-bottom-nav{position:fixed;z-index:80;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,calc(100% - 370px));min-width:520px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:7px;background:rgba(22,16,30,.97);border:1px solid #443452;border-radius:18px;box-shadow:0 8px 32px #0008;backdrop-filter:blur(16px)}
+.kg-bottom-nav button{min-width:0;min-height:48px;border:0;border-radius:11px;background:transparent;color:#a99bb8;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:7px 9px}
+.kg-bottom-nav button span{font-size:19px;line-height:21px}
+.kg-bottom-nav button small{font-size:11px;line-height:13px;white-space:nowrap}
+.kg-bottom-nav button.active{background:#342443;color:#fff}
+.kg-bottom-nav button.active span{filter:drop-shadow(0 0 5px #c39aff)}
+.app:not(.kg-page-active) .side{padding-bottom:82px}
+.app.kg-page-active .main{padding-bottom:78px}
+.app.kg-page-active .kg-page{padding-bottom:24px}
+.app.openchat:not(.kg-page-active) .kg-bottom-nav{display:none}
 @media(max-width:700px){
- .kg-bottom-nav{position:fixed;z-index:80;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:rgba(22,16,30,.97);border-top:1px solid #443452;box-shadow:0 -8px 28px #0005;backdrop-filter:blur(16px)}
- .kg-bottom-nav button{min-width:0;min-height:49px;border:0;border-radius:11px;background:transparent;color:#a99bb8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:4px 1px}
+ .kg-bottom-nav{left:0;right:0;bottom:0;transform:none;width:100%;min-width:0;border:0;border-top:1px solid #443452;border-radius:0;padding:7px 5px calc(7px + env(safe-area-inset-bottom));gap:2px;box-shadow:0 -8px 28px #0005}
+ .kg-bottom-nav button{min-height:49px;flex-direction:column;gap:3px;padding:4px 1px}
  .kg-bottom-nav button span{font-size:19px;line-height:21px}
- .kg-bottom-nav button small{font-size:9px;line-height:11px;white-space:nowrap;letter-spacing:-.2px}
- .kg-bottom-nav button.active{background:#342443;color:#fff}
- .kg-bottom-nav button.active span{filter:drop-shadow(0 0 5px #c39aff)}
+ .kg-bottom-nav button small{font-size:9px;line-height:11px;letter-spacing:-.2px}
  .app:not(.kg-page-active) .side{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
  .app.kg-page-active .kg-page{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
  .app.kg-page-active .main{padding-bottom:calc(63px + env(safe-area-inset-bottom))}
- .app.openchat:not(.kg-page-active) .kg-bottom-nav{display:none}
 }
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
-<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="notifications-btn" class="notify-btn" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span id="notifications-count" class="notify-count hidden">0</span></button><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="kg-sidebar-nav" aria-label="Навигация">
- <div class="service-title">МЕНЮ</div>
- <button data-kg-route="messages"><span>💬</span>Сообщения</button>
- <button data-kg-route="contacts"><span>👤</span>Контакты</button>
- <button data-kg-route="communities"><span>👥</span>Сообщества</button>
- <button data-kg-route="calls"><span>☎</span>Звонки</button>
- <button data-kg-route="notifications"><span>🔔</span>Уведомления</button>
- <div class="service-title kg-nav-caption">СЕРВИСЫ</div>
- <button data-kg-route="services"><span>✦</span>Сервисы</button>
- <button data-kg-route="profile"><span>◉</span>Мой профиль</button>
- <button data-kg-route="settings"><span>⚙</span>Настройки</button>
-</div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 4.0 · онлайн</footer></aside><main class="main"><section id="kg-page" class="kg-page hidden"></section><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call" title="Аудиозвонок">☎</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main><nav class="kg-bottom-nav" aria-label="Нижняя навигация">
+<div id="app" class="app hidden"><aside class="side"><header><div class="brand"><i>K</i><b>KolorGram</b></div><button id="notifications-btn" class="notify-btn" title="Уведомления" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg><span id="notifications-count" class="notify-count hidden">0</span></button><button id="new">＋</button></header><div class="me"><span id="myletter">K</span><div><b id="myname"></b><small id="myusername"></small></div><button id="profile">Профиль</button><button id="supportbtn">Поддержка</button><button id="staffpanel" class="hidden">⚙</button><button id="logout">↗</button></div><div class="stories"><b>Истории</b><button id="addstory">＋ Добавить</button><div id="storylist"></div></div><input id="search" class="search" placeholder="Поиск людей и чатов"><nav><button class="filter active" data-filter="all">Все</button><button class="filter" data-filter="direct">Личные</button><button class="filter" data-filter="group">Группы</button><button class="filter" data-filter="channel">Каналы</button></nav><div id="chats" class="chats"></div><footer>● KolorGram 4.0 · онлайн</footer></aside><main class="main"><section id="kg-page" class="kg-page hidden"></section><header class="chathead"><button id="back">‹</button><span id="peerletter">K</span><div><b id="peername">Добро пожаловать в KolorGram</b><small id="peerstatus">Выберите чат слева</small></div><button id="call" title="Аудиозвонок">☎</button><button id="pin">⋯</button></header><div id="welcome" class="welcome"><i>K</i><h1>KolorGram</h1><p>Общение, сообщества и ваши файлы — в одном месте.</p><div class="quick"><button data-panel="ai">Kolor AI</button><button data-panel="theme">Темы</button></div></div><section id="chatview" class="chatview hidden"><div id="messages" class="messages"></div><div class="attachbar"><button id="filebtn">＋ Файл</button><button id="voicebtn">🎙 Голосовое</button><button id="emoji">😊</button><input id="file" type="file" hidden></div><form id="send"><textarea id="body" maxlength="4000" rows="1" placeholder="Сообщение..."></textarea><button>➤</button></form></section></main><nav class="kg-bottom-nav" aria-label="Нижняя навигация">
  <button data-kg-route="messages"><span>💬</span><small>Чаты</small></button>
  <button data-kg-route="contacts"><span>👤</span><small>Контакты</small></button>
  <button data-kg-route="communities"><span>👥</span><small>Сообщества</small></button>
