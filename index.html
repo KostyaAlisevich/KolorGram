@@ -157,6 +157,24 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
  .kg-page{padding:15px 12px calc(18px + env(safe-area-inset-bottom))}
  .kg-page-head h1{font-size:19px}
 }
+/* KG_PROFILE_PAGE_V1 */
+.kg-profile-cover{height:190px;border-radius:18px 18px 0 0;background:linear-gradient(135deg,#39264f,#17121f 65%);background-position:center;background-size:cover;border:1px solid #443452;border-bottom:0}
+.kg-profile-summary{border-radius:0 0 18px 18px!important;margin-bottom:14px}
+.kg-profile-identity{display:flex;align-items:center;gap:15px}
+.kg-profile-identity h2{margin:0 0 5px;font-size:22px}
+.kg-profile-identity p{margin:0;color:#b9a9c9}
+.kg-profile-avatar{width:86px;height:86px;flex:none;border:4px solid #211a2b;border-radius:22px;display:grid;place-items:center;overflow:hidden;color:#fff;font-size:30px;font-weight:800;margin-top:-48px;position:relative}
+.kg-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.kg-profile-status{display:inline-block;padding:6px 10px;border-radius:20px;background:#30233e;color:#e4d5f7}
+.kg-profile-editor summary{cursor:pointer;font-weight:700}
+.kg-profile-editor label{display:block;color:#c9bad8;font-size:12px;margin:8px 0}
+.kg-profile-editor small{display:block;color:#a99bb8;margin:8px 0}
+.kg-profile-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kg-profile-edit-grid label{padding:12px;background:#17121f;border:1px solid #443452;border-radius:12px}
+.kg-profile-editor input[type=file]{font-size:11px;padding:8px}
+.kg-wall-compose{margin-top:14px}
+.kg-wall-compose textarea{min-height:90px}
+@media(max-width:600px){.kg-profile-cover{height:135px}.kg-profile-avatar{width:72px;height:72px;margin-top:-40px}.kg-profile-identity h2{font-size:18px}.kg-profile-edit-grid{grid-template-columns:1fr}}
 /* KG_BOTTOM_NAV_V2 */
 .kg-bottom-nav{position:fixed;z-index:80;left:50%;bottom:14px;transform:translateX(-50%);width:min(760px,calc(100% - 370px));min-width:520px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:7px;background:rgba(22,16,30,.97);border:1px solid #443452;border-radius:18px;box-shadow:0 8px 32px #0008;backdrop-filter:blur(16px)}
 .kg-bottom-nav button{min-width:0;min-height:48px;border:0;border-radius:11px;background:transparent;color:#a99bb8;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:7px 9px}
@@ -1099,7 +1117,7 @@ $("#modbody").addEventListener("click",async e=>{
    const {error}=await supabaseClient.from("profiles").update({display_name:displayName,bio,avatar_url:avatar,cover_url:cover,status,accent_color:accent}).eq("id",me.supabaseId);
    if(error)return toast("Не удалось сохранить профиль: "+error.message);
    me.displayName=displayName;me.bio=bio;me.avatarUrl=avatar;me.coverUrl=cover;persistUser();$("#myname").textContent=displayName+(me.verified?" ✓":"");renderMyAvatar();
-   toast("Оформление профиля сохранено");await loadRemoteUsers();refreshChats();await openProfile(me.supabaseId);
+   toast("Профиль сохранён");await loadRemoteUsers();refreshChats();await kgRenderRoute("profile");
   })();
  }
  if(e.target.id==="wall-post-submit"){
@@ -1110,14 +1128,14 @@ $("#modbody").addEventListener("click",async e=>{
    e.target.disabled=true;
    const {error}=await supabaseClient.from("kg_wall_posts").insert({author_id:me.supabaseId,body,image_url:image||null});
    if(error){e.target.disabled=false;return toast("Не удалось опубликовать: "+error.message)}
-   toast("Публикация добавлена на стену");await openProfile(me.supabaseId);
+   toast("Публикация добавлена");await kgRenderRoute("profile");
   })();
  }
  if(e.target.dataset.wallDelete){
   if(!confirm("Удалить эту публикацию?"))return;
   supabaseClient.from("kg_wall_posts").delete().eq("id",e.target.dataset.wallDelete).eq("author_id",me.supabaseId).then(async({error})=>{
    if(error)return toast("Не удалось удалить публикацию: "+error.message);
-   toast("Публикация удалена");await openProfile(me.supabaseId);
+   toast("Публикация удалена");await kgRenderRoute("profile");
   });
  }
  if(e.target.id==="wall-message"){
@@ -1665,8 +1683,28 @@ async function kgRenderRoute(route=kgRoute()){
    const rows=notificationRows.map(n=>'<div class="kg-page-card"><b>'+esc(n.title||"Уведомление")+'</b><p>'+esc(n.body||"")+'</p><small>'+esc(new Date(n.created_at).toLocaleString("ru-RU"))+'</small>'+(n.is_read?'':'<div><button data-kg-notification-read="'+esc(n.id)+'">Отметить прочитанным</button></div>')+'</div>').join("");
    page.innerHTML=kgPageHeader(route)+'<div style="display:flex;gap:8px;margin-bottom:12px"><button class="kg-action" id="kg-notifications-refresh">Обновить</button><button class="kg-action" id="kg-notifications-all">Прочитать все</button></div><div class="kg-page-grid">'+(rows||'<div class="kg-page-empty">Уведомлений пока нет.</div>')+'</div>';
   }else if(route==="profile"){
-   const avatar=safeHttpUrl(me.avatarUrl||me.avatar_url);
-   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-card"><div class="kg-page-avatar" style="width:76px;height:76px;font-size:26px">'+(avatar?'<img src="'+esc(avatar)+'">':esc((me.displayName||me.username||"K").slice(0,1).toUpperCase()))+'</div><h2>'+esc(me.displayName||me.username)+(me.verified?' ✓':'')+'</h2><p>@'+esc(me.username)+'</p><p>'+esc(me.bio||"Добавь информацию о себе в профиле.")+'</p><button class="kg-action" id="kg-open-my-profile">Открыть и редактировать профиль</button></div>';
+   const {data:p,error:profileError}=await supabaseClient.from("profiles").select("id,username,display_name,bio,avatar_url,cover_url,status,accent_color,is_verified").eq("id",me.supabaseId).maybeSingle();
+   if(profileError)throw profileError;
+   if(!p)throw Error("Профиль не найден");
+   const [{data:posts,error:postsError},{data:receivedGifts,error:giftsError},inventory,shopInventory]=await Promise.all([
+    supabaseClient.from("kg_wall_posts").select("*").eq("author_id",me.supabaseId).order("created_at",{ascending:false}).limit(50),
+    supabaseClient.from("kg_gift_transfers").select("id,sender_id,gift_name,gift_image_url,message,created_at").eq("recipient_id",me.supabaseId).order("created_at",{ascending:false}).limit(60),
+    loadGiftInventory(me.supabaseId),loadShopInventory(me.supabaseId)
+   ]);
+   if(postsError)throw postsError;if(giftsError)throw giftsError;
+   const avatar=safeHttpUrl(p.avatar_url),cover=safeHttpUrl(p.cover_url),accent=/^#[0-9a-fA-F]{6}$/.test(p.accent_color||"")?p.accent_color:"#a779ff";
+   const inventoryCards=inventory.map(g=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(safeHttpUrl(g.image_url)?'<img src="'+esc(safeHttpUrl(g.image_url))+'">':'🎁')+'</div><div><b>'+esc(g.name)+'</b><small>В наличии: '+Number(g.quantity||0)+'</small></div></div>').join("");
+   const shopCards=shopInventory.map(g=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(safeHttpUrl(g.image_url)?'<img src="'+esc(safeHttpUrl(g.image_url))+'">':'🛍️')+'</div><div><b>'+esc(g.name||g.product_name||"Товар")+'</b><small>Куплено: '+Number(g.quantity||0)+'</small></div></div>').join("");
+   const giftCards=(receivedGifts||[]).map(g=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(safeHttpUrl(g.gift_image_url)?'<img src="'+esc(safeHttpUrl(g.gift_image_url))+'">':'🎁')+'</div><div><b>'+esc(g.gift_name||"Подарок")+'</b><small>'+esc(g.sender_id===me.supabaseId?"Отправлено тобой":"Получен подарок")+' · '+new Date(g.created_at).toLocaleDateString("ru-RU")+(g.message?" · "+esc(g.message):"")+'</small></div></div>').join("");
+   const postCards=(posts||[]).map(post=>'<article class="kg-page-card"><div style="display:flex;justify-content:space-between;gap:8px"><small>'+new Date(post.created_at).toLocaleString("ru-RU")+'</small><button class="kg-action" data-wall-delete="'+esc(post.id)+'">Удалить</button></div><p style="white-space:pre-wrap">'+esc(post.body||"")+'</p>'+(safeHttpUrl(post.image_url)?'<img src="'+esc(safeHttpUrl(post.image_url))+'" alt="Фото публикации" style="max-width:100%;border-radius:12px">':'')+'</article>').join("")||'<div class="kg-page-empty">Пока нет публикаций. Добавь первую запись ниже.</div>';
+   page.innerHTML=kgPageHeader(route)+
+    '<div class="kg-profile-cover" style="'+(cover?'background-image:url(&quot;'+esc(cover)+'&quot;)':'')+'"></div>'+
+    '<div class="kg-page-card kg-profile-summary"><div class="kg-profile-identity"><div class="kg-profile-avatar" style="background:'+accent+'">'+(avatar?'<img src="'+esc(avatar)+'" alt="Аватар">':esc((p.display_name||p.username||"K").slice(0,1).toUpperCase()))+'</div><div><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><p>@'+esc(p.username)+'</p></div></div>'+(p.status?'<p class="kg-profile-status">'+esc(p.status)+'</p>':'')+'<p>'+esc(p.bio||"Расскажи о себе в настройках профиля.")+'</p></div>'+
+    '<details class="kg-page-card kg-profile-editor"><summary>✏️ Редактировать профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><div class="kg-profile-edit-grid"><label>Аватар<input id="wall-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Обложка<input id="wall-cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label></div><label>Цвет профиля<input id="wall-accent" type="color" value="'+accent+'"></label><small>JPG, PNG или WEBP. До 5 МБ на изображение.</small><button class="kg-action" id="wall-save-profile">Сохранить изменения</button></details>'+
+    '<div class="kg-page-grid"><div class="kg-page-card"><h3>🎁 Мои подарки</h3><div class="kg-page-list">'+(inventoryCards||'<p class="kg-page-empty">Инвентарь пока пуст.</p>')+'</div><button class="kg-action" id="kg-open-gift-shop">Магазин подарков</button></div><div class="kg-page-card"><h3>🛍️ Мои товары</h3><div class="kg-page-list">'+(shopCards||'<p class="kg-page-empty">Купленных товаров пока нет.</p>')+'</div></div></div>'+
+    '<div class="kg-page-card" style="margin-top:14px"><h3>🎁 Полученные подарки</h3><div class="kg-page-list">'+(giftCards||'<p class="kg-page-empty">Подарков пока нет.</p>')+'</div></div>'+
+    '<div class="kg-page-card kg-wall-compose"><h3>Новая публикация</h3><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button class="kg-action" id="wall-post-submit">Опубликовать</button></div>'+
+    '<h3 style="margin:20px 0 10px">Моя стена</h3><div class="kg-page-grid">'+postCards+'</div>';
   }else if(route==="settings"){
    page.innerHTML=kgPageHeader(route)+'<div class="kg-page-grid"><div class="kg-page-card"><h3>Оформление</h3><p>Выбери цветовую тему приложения.</p><select id="kg-theme-select"><option value="violet">Фиолетовая</option><option value="midnight">Ночная</option><option value="ocean">Океан</option><option value="rose">Розовая</option></select><button class="kg-action" id="kg-theme-save">Сохранить тему</button></div><div class="kg-page-card"><h3>Аккаунт</h3><p>Вход выполнен как @'+esc(me.username)+'</p><p>Сессия сохраняется через Supabase Auth.</p><button class="kg-action" id="kg-open-profile-settings">Профиль</button><button class="kg-action" id="kg-logout">Выйти из аккаунта</button></div><div class="kg-page-card"><h3>Поддержка</h3><p>Сообщи о проблеме или задай вопрос команде KolorGram.</p><button class="kg-action" id="kg-open-support">Открыть поддержку</button></div></div>';
    $("#kg-theme-select").value=me.theme||"violet";
