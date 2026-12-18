@@ -168,6 +168,9 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
 .app.kg-page-active .main{padding-bottom:78px}
 .app.kg-page-active .kg-page{padding-bottom:24px}
 .app.openchat:not(.kg-page-active) .kg-bottom-nav{display:none}
+@media(max-width:900px){
+ .kg-bottom-nav{left:12px;right:12px;transform:none;width:auto;min-width:0}
+}
 @media(max-width:700px){
  .kg-bottom-nav{left:0;right:0;bottom:0;transform:none;width:100%;min-width:0;border:0;border-top:1px solid #443452;border-radius:0;padding:7px 5px calc(7px + env(safe-area-inset-bottom));gap:2px;box-shadow:0 -8px 28px #0005}
  .kg-bottom-nav button{min-height:49px;flex-direction:column;gap:3px;padding:4px 1px}
