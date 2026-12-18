@@ -756,35 +756,63 @@ async function remoteSetRole(userId,role){
 }
 async function boot(){
  load();setAuthMode("login");
- // Не показываем форму входа, пока Supabase проверяет сохранённую сессию.
+ // Пока проверяем сессию, не показываем форму входа.
  $("#auth").classList.add("hidden");
  $("#app").classList.add("hidden");
- if(!supabaseClient){$("#auth").classList.remove("hidden");$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";return}
- try{
-  let result=null,lastError=null;
-  for(let attempt=0;attempt<3;attempt++){
-   try{result=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase не ответил при восстановлении сессии.");lastError=result.error||null;if(!lastError)break;}
-   catch(e){lastError=e;}
-   if(attempt<2)await new Promise(resolve=>setTimeout(resolve,700*(attempt+1)));
-  }
-  if(lastError)throw lastError;
-  const session=result?.data?.session;
-  if(session?.user){
-   me=await withTimeout(loadRemoteProfile(session.user),15000,"Сессия сохранена, но профиль не загрузился. Проверьте интернет и обновите страницу.");
-   if(me.banned){await supabaseClient.auth.signOut();me=null;$("#auth").classList.remove("hidden");$("#autherr").textContent="Этот аккаунт заблокирован.";return}
-   localStorage.setItem(DB_KEY+"_session",String(me.id));
-   await withTimeout(start(),25000,"Вход восстановлен, но загрузка чатов занимает слишком долго.");
-  }else{
-   // Только подтверждённое отсутствие сессии показывает форму входа.
-   $("#auth").classList.remove("hidden");
-   if(localStorage.getItem(AUTH_STORAGE_KEY))$("#autherr").textContent="Сохранённая сессия не подтверждена Supabase. Проверьте интернет; если вход не восстановится, войдите снова.";
-  }
- }catch(e){
-  console.error("KolorGram session restore:",e);
-  // При временной сетевой ошибке не сбрасываем приложение на экран входа.
+ if(!supabaseClient){
   $("#auth").classList.remove("hidden");
-  $("#autherr").textContent="Не удалось проверить сохранённый вход: "+(e.message||"ошибка подключения")+". Сессия не удалена. Попробуйте ещё раз при стабильном интернете.";
+  $("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";
+  return;
  }
+ let session=null,sessionCheckError=null;
+ for(let attempt=0;attempt<4;attempt++){
+  try{
+   const result=await withTimeout(supabaseClient.auth.getSession(),12000,"Supabase не ответил при восстановлении сессии.");
+   if(result.error)throw result.error;
+   session=result.data?.session||null;
+   sessionCheckError=null;
+   break;
+  }catch(e){
+   sessionCheckError=e;
+   if(attempt<3)await new Promise(resolve=>setTimeout(resolve,800*(attempt+1)));
+  }
+ }
+ if(session?.user){
+  // Сессия подтверждена: даже если профиль временно недоступен,
+  // не отправляем пользователя обратно на экран входа.
+  try{
+   me=await withTimeout(loadRemoteProfile(session.user),15000,"Профиль временно недоступен.");
+  }catch(profileError){
+   console.warn("KolorGram profile restore:",profileError);
+   const cachedId=localStorage.getItem(DB_KEY+"_session");
+   me=db.users.find(u=>String(u.id)===String(cachedId)&&String(u.supabaseId)===String(session.user.id))
+      ||db.users.find(u=>String(u.supabaseId)===String(session.user.id));
+   if(!me){
+    const meta=session.user.user_metadata||{};
+    const username=meta.username||(session.user.email||"user").split("@")[0];
+    me={id:session.user.id,supabaseId:session.user.id,username,displayName:meta.display_name||username,bio:"",theme:"violet",role:"user",verified:false,banned:false};
+   }
+  }
+  if(me.banned){
+   await supabaseClient.auth.signOut();
+   me=null;
+   $("#auth").classList.remove("hidden");
+   $("#autherr").textContent="Этот аккаунт заблокирован.";
+   return;
+  }
+  localStorage.setItem(DB_KEY+"_session",String(me.id));
+  await withTimeout(start(),25000,"Не удалось полностью загрузить KolorGram.");
+  return;
+ }
+ if(sessionCheckError){
+  // Ошибка сети не означает, что пользователь вышел из аккаунта.
+  $("#autherr").textContent="Проверяем сохранённый вход… При проблеме с интернетом экран входа не должен сбрасывать вашу сессию. Нажмите «Повторить проверку».";
+  $("#auth").classList.remove("hidden");
+  return;
+ }
+ // Экран входа показываем только если Supabase успешно подтвердил отсутствие сессии.
+ $("#auth").classList.remove("hidden");
+ if(localStorage.getItem(AUTH_STORAGE_KEY))$("#autherr").textContent="Supabase не нашёл активную сессию. Проверьте подключение или войдите снова.";
 }
 $("#staffpanel").onclick=renderAdminPanel;
 $("#notifications-btn").onclick=async()=>{await loadNotifications();openNotifications()};
