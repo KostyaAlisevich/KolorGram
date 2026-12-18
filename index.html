@@ -1050,7 +1050,7 @@ async function saveRemoteProfile(authUser, username, displayName){
 
 // KolorGram 3.1: shared Supabase chats and messages.
 let remoteChannel=null;
-let typingChannel=null,lastTypingSent=0;
+let typingChannel=null,lastTypingSent=0,typingTimer=null,typingPeer=null;
 let activeCall=null;
 const seenIncomingCalls=new Set();
 async function loadRemoteUsers(){
@@ -1393,7 +1393,9 @@ function openChat(id){
 }
 function renderMessages(){if(!active)return;$("#messages").innerHTML="";active.messages.forEach(drawMsg)}
 async function markChatRead(chat){if(!chat?.remote||!me?.supabaseId)return;const unread=(chat.messages||[]).filter(m=>String(m.sender_id)!==String(me.supabaseId)&&!m.readByMe);if(!unread.length){renderChats();return}const rows=unread.map(m=>({message_id:m.id,user_id:me.supabaseId}));const {error}=await supabaseClient.from("message_reads").upsert(rows,{onConflict:"message_id,user_id",ignoreDuplicates:true});if(error){console.warn("Read receipt:",error.message);return}unread.forEach(m=>m.readByMe=true);renderChats()}
-function startTypingChannel(chat){if(typingChannel){supabaseClient.removeChannel(typingChannel);typingChannel=null}if(!chat?.remote||!me?.supabaseId)return;typingChannel=supabaseClient.channel("kolorgram-typing-"+chat.id,{config:{broadcast:{self:false}}}).on("broadcast",{event:"typing"},({payload})=>{if(payload?.user_id===me.supabaseId)return;const base=chat.type==="direct"?"Личный чат":chat.type==="group"?"Группа":"Канал";$("#peerstatus").textContent=payload?.typing?(callPeerName(payload.user_id)+" печатает…"):base;$("#peerstatus").classList.toggle("typing-label",!!payload?.typing)}).subscribe()}
+function kgTypingBaseStatus(chat){return chat?.supportChat?(chat.supportTicket?"Обращение · "+(chat.supportTicket.status==="closed"?"закрыто":"открыто"):"Напишите нам — создадим заявку"):chat?.title==="Kolor Bot"?"ИИ-помощник KolorGram":chat?.type==="channel"?"Канал":chat?.type==="group"?"Группа":"Личный чат"}
+function kgClearTypingIndicator(){if(typingTimer){clearTimeout(typingTimer);typingTimer=null}typingPeer=null;const status=$("#peerstatus");if(status&&active){status.textContent=kgTypingBaseStatus(active);status.classList.remove("typing-label")}}
+function startTypingChannel(chat){if(typingChannel){sendTypingState(false);supabaseClient.removeChannel(typingChannel);typingChannel=null}kgClearTypingIndicator();if(!chat?.remote||!me?.supabaseId)return;typingChannel=supabaseClient.channel("kolorgram-typing-"+chat.id,{config:{broadcast:{self:false}}}).on("broadcast",{event:"typing"},({payload})=>{if(payload?.user_id===me.supabaseId||String(active?.id)!==String(chat.id))return;if(payload?.typing){typingPeer=payload.user_id;$("#peerstatus").textContent=callPeerName(payload.user_id)+" печатает…";$("#peerstatus").classList.add("typing-label");if(typingTimer)clearTimeout(typingTimer);typingTimer=setTimeout(kgClearTypingIndicator,4000)}else if(String(typingPeer)===String(payload?.user_id)){kgClearTypingIndicator()}}).subscribe()}
 function sendTypingState(typing){if(!typingChannel)return;const now=Date.now();if(typing&&now-lastTypingSent<800)return;lastTypingSent=now;typingChannel.send({type:"broadcast",event:"typing",payload:{user_id:me.supabaseId,typing:!!typing}}).catch(()=>{})}
 
 let kgReplyTarget=null;
