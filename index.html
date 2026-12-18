@@ -2357,6 +2357,21 @@ document.addEventListener("input",e=>{
  if(e.target.id==="kg-community-page-search"){const q=e.target.value.toLowerCase(),list=$("#kg-community-page-list");if(list)list.innerHTML=kgCommunityCache.filter(c=>[c.name,c.slug,c.description].some(x=>String(x||"").toLowerCase().includes(q))).map(c=>'<div class="kg-page-row"><div class="kg-page-avatar">'+esc((c.name||"K")[0].toUpperCase())+'</div><div><b>'+esc(c.name)+'</b><small>'+esc(c.description||"")+'</small></div><button class="kg-action" data-kg-page-community-open="'+esc(c.id)+'">Открыть</button></div>').join("")||'<div class="kg-page-empty">Ничего не найдено.</div>'}
 });
 
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-kg-follow-toggle]");if(!b)return;
+ const target=b.dataset.kgFollowToggle,following=b.dataset.following==="true";b.disabled=true;
+ try{
+  if(following){const {error}=await supabaseClient.from("kg_user_follows").delete().eq("follower_id",me.supabaseId).eq("following_id",target);if(error)throw error;toast("Вы отписались от пользователя")}
+  else{const {error}=await supabaseClient.from("kg_user_follows").insert({follower_id:me.supabaseId,following_id:target});if(error&&error.code!=="23505")throw error;toast("Вы подписались на пользователя")}
+  await openProfile(target);if(kgRoute()==="feed")await kgRenderRoute("feed");
+ }catch(err){toast("Не удалось изменить подписку: "+(err.message||String(err)))}finally{b.disabled=false}
+});
+
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.id==="kg-feed-refresh"){await kgRenderRoute("feed");return}
+ if(b.dataset.kgFeedProfile){await openProfile(b.dataset.kgFeedProfile);return}
+});
 </script></body></html>
 document.addEventListener("click",async e=>{
  const b=e.target.closest("[data-kg-follow-toggle]");if(!b)return;
