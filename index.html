@@ -1667,10 +1667,10 @@ document.addEventListener("click",async e=>{
   if(b.dataset.kgContactProfile){await openProfile(b.dataset.kgContactProfile);return}
   if(b.dataset.kgContactMessage){
    const id=b.dataset.kgContactMessage,existing=db.chats.find(c=>c.type==="direct"&&(c.members||[]).some(x=>String(x)===String(id))&&(c.members||[]).some(x=>String(x)===String(me.supabaseId)));
-   if(existing){kgNavigate("messages");openChat(existing.id)}else await createRemoteChat("direct","",[id]);return;
+   kgNavigate("messages");if(existing){openChat(existing.id)}else await createRemoteChat("direct","",[id]);return;
   }
-  if(b.dataset.kgPageCommunityOpen){await kgOpenCommunity(b.dataset.kgCommunityOpen);return}
-  if(b.dataset.kgPageCommunityJoin){await kgJoinCommunity(b.dataset.kgCommunityJoin);return}
+  if(b.dataset.kgPageCommunityOpen){await kgOpenCommunity(b.dataset.kgPageCommunityOpen);return}
+  if(b.dataset.kgPageCommunityJoin){await kgJoinCommunity(b.dataset.kgPageCommunityJoin);return}
   if(b.id==="kg-page-community-create"){kgCommunities();return}
   if(b.id==="kg-open-my-profile"||b.id==="kg-open-profile-settings"){await openProfile(me.supabaseId);return}
   if(b.id==="kg-open-support"){loadSupportCenter(false);return}
