@@ -541,7 +541,7 @@ function persistUser(){const i=db.users.findIndex(x=>x.id===me.id);if(i>=0)db.us
 function userById(id){return db.users.find(x=>String(x.id)===String(id)||String(x.supabaseId)===String(id))}
 function directChatPeer(c){const myIds=new Set([String(me?.id),String(me?.supabaseId)]);const peerId=(c?.members||[]).find(x=>!myIds.has(String(x)));return peerId?userById(peerId):null}
 function chatTitle(c){if(c.supportChat)return "Поддержка KolorGram";if(c.title==="Kolor Bot")return "Kolor Bot";if(c.type==="direct"){const peer=directChatPeer(c);return peer?.displayName||"Личный чат"}return c.title}
-function visibleChats(){return db.chats.filter(c=>(c.members||[]).some(id=>String(id)===String(me?.id)||String(id)===String(me?.supabaseId))&&!(c.type==="group"&&c.title==="Поддержка KolorGram"))}
+function visibleChats(){return db.chats.filter(c=>(c.members||[]).some(id=>String(id)===String(me?.id)||String(id)===String(me?.supabaseId))&&!(c.type==="group"&&c.title==="Поддержка KolorGram")&&!getChatPrefs(c).hidden)}
 function refreshChats(){chats=visibleChats();renderChats()}
 function unreadCount(c){return (c.messages||[]).filter(m=>String(m.sender_id)!==String(me?.supabaseId)&&!m.readByMe).length}
 function chatPrefKey(c){return String(c?.id??"")}
@@ -1493,6 +1493,18 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.dataset.groupKick){const target=e.target.dataset.groupKick;if(confirm("Исключить этого участника из группы?"))groupModerationAction("kg_group_kick",{p_chat_id:active.id,p_user_id:target},"Участник исключён")}
  if(e.target.dataset.groupMute){const target=e.target.dataset.groupMute,wasMuted=e.target.dataset.muted==="true";groupModerationAction("kg_group_mute",{p_chat_id:active.id,p_user_id:target,p_minutes:wasMuted?0:60},wasMuted?"Мут снят":"Выдан мут на 1 час")}
  if(e.target.dataset.groupInvite){const target=e.target.dataset.groupInvite;groupModerationAction("kg_group_invite",{p_chat_id:active.id,p_user_id:target},"Пользователь приглашён в группу")}
+ if(e.target.id==="chat-delete"&&active){
+   const c=active,chatId=c.id,kind=c.type==="group"?"группу":c.type==="channel"?"канал":"чат";
+   if(!confirm("Удалить "+kind+" из вашего списка? Для остальных участников он останется доступен."))return;
+   e.target.disabled=true;e.target.textContent="Удаляем…";
+   try{
+    if(c.supportChat){saveChatPrefs(c,{hidden:true})}
+    else if(c.remote){const {error}=await supabaseClient.from("chat_members").delete().eq("chat_id",chatId).eq("user_id",me.supabaseId);if(error)throw error}
+    else{db.chats=db.chats.filter(x=>String(x.id)!==String(chatId));save()}
+    $("#modal").classList.add("hidden");active=null;await loadRemoteChats();chats=visibleChats();renderChats();
+    $("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat");toast("Чат удалён из вашего списка");
+   }catch(err){toast("Не удалось удалить чат: "+(err.message||"ошибка"));e.target.disabled=false;e.target.textContent="🗑 Удалить чат"}
+ }
  if(e.target.id==="chat-toggle-pin"&&active){const c=active;saveChatPrefs(c,{pinned:!getChatPrefs(c).pinned});$("#modal").classList.add("hidden");toast(getChatPrefs(c).pinned?"Чат закреплён":"Чат откреплён")}
  if(e.target.id==="chat-toggle-mute"&&active){const c=active;saveChatPrefs(c,{muted:!getChatPrefs(c).muted});$("#modal").classList.add("hidden");toast(getChatPrefs(c).muted?"Уведомления отключены на этом устройстве":"Уведомления включены")}
  if(e.target.id==="chat-user-profile"&&active){const peer=directChatPeer(active);if(peer?.supabaseId){$("#modal").classList.add("hidden");openProfile(peer.supabaseId)}else toast("Профиль пользователя пока недоступен")}
@@ -1690,7 +1702,7 @@ async function groupModerationAction(fn,args,success){
  if(error){toast("Не удалось выполнить действие: "+error.message);return}
  toast(success);await loadRemoteChats();if(active)await openGroupMembers();
 }
-$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null,supportClose=!!(active.supportChat&&active.supportTicket&&isStaff()&&String(active.supportTicket.status||"open").toLowerCase()!=="closed");modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(supportClose?'<button id="support-chat-close" data-ticket-id="'+esc(active.supportTicket.id)+'" style="width:100%;margin:5px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">✓ Закрыть обращение</button>':"")+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
+$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null,supportClose=!!(active.supportChat&&active.supportTicket&&isStaff()&&String(active.supportTicket.status||"open").toLowerCase()!=="closed");modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(supportClose?'<button id="support-chat-close" data-ticket-id="'+esc(active.supportTicket.id)+'" style="width:100%;margin:5px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">✓ Закрыть обращение</button>':"")+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-delete" style="width:100%;margin:7px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">🗑 Удалить чат</button><button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 let kolorAIHistory=[];
 async function askKolorAI(){
