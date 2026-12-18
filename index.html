@@ -209,6 +209,23 @@ button,input,textarea{touch-action:manipulation}button{transition:background .16
 #kg-contact-list .kg-page-row>div:nth-child(2) b,#kg-contact-list .kg-page-row>div:nth-child(2) small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #kg-contact-list .kg-page-row>button{flex:none}
 @media(max-width:520px){.kg-contacts-toolbar{align-items:stretch;gap:8px}.kg-contacts-toolbar .kg-page-search{width:100%;min-width:100%}#kg-contact-list .kg-page-row{flex-wrap:wrap}#kg-contact-list .kg-page-row>div:nth-child(2){flex:1 1 calc(100% - 65px)}#kg-contact-list .kg-page-row>button{flex:1}}
+/* KG_LAYOUT_COMPACT_V1 */
+.kg-bottom-nav{padding:5px;gap:3px}
+.kg-bottom-nav button{min-height:42px;padding:5px 7px;gap:6px}
+.kg-bottom-nav button span{font-size:17px;line-height:18px}
+.kg-bottom-nav button small{font-size:10px;line-height:12px}
+.app.kg-page-active .main{padding-bottom:94px}
+.app.kg-page-active .kg-page{padding-bottom:28px}
+@media(max-width:700px){
+ .kg-bottom-nav{padding:4px 4px calc(4px + env(safe-area-inset-bottom));gap:1px}
+ .kg-bottom-nav button{min-height:43px;gap:2px;padding:3px 1px}
+ .kg-bottom-nav button span{font-size:17px;line-height:18px}
+ .kg-bottom-nav button small{font-size:8px;line-height:10px}
+ .app:not(.kg-page-active) .side{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+ .app.kg-page-active .kg-page{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+ .app.kg-page-active .main{padding-bottom:calc(57px + env(safe-area-inset-bottom))}
+}
+@media(max-width:380px){.kg-bottom-nav button small{font-size:7px;letter-spacing:-.35px}.kg-bottom-nav button span{font-size:16px}}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
