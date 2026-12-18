@@ -1399,6 +1399,18 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="shop-product-update")await updateShopProduct();
  if(e.target.dataset.shopDelete)await deleteShopProduct(e.target.dataset.shopDelete);
  if(e.target.dataset.shopBuy)await buyShopProduct(e.target.dataset.shopBuy);
+ if(e.target.id==="support-chat-close"){
+   if(!isStaff())return toast("Недостаточно прав");
+   const ticketId=e.target.dataset.ticketId;
+   if(!ticketId||!confirm("Закрыть это обращение? Пользователь больше не сможет отправлять в него сообщения."))return;
+   e.target.disabled=true;e.target.textContent="Закрываем…";
+   const {error}=await supabaseClient.rpc("kg_close_support_ticket",{p_ticket_id:ticketId});
+   if(error){toast("Не удалось закрыть обращение: "+error.message);e.target.disabled=false;e.target.textContent="✓ Закрыть обращение";return}
+   toast("Обращение закрыто");$("#modal").classList.add("hidden");
+   await loadSupportChats();chats=visibleChats();
+   const updated=chats.find(c=>c.supportChat&&String(c.supportTicket?.id)===String(ticketId));
+   if(updated){active=updated;openChat(updated.id)}else{active=null;$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}
+ }
  if(e.target.id==="support-close-ticket"){
    if(!isStaff()&&e.target.dataset.ticketOwner!==me.supabaseId)return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
@@ -1678,7 +1690,7 @@ async function groupModerationAction(fn,args,success){
  if(error){toast("Не удалось выполнить действие: "+error.message);return}
  toast(success);await loadRemoteChats();if(active)await openGroupMembers();
 }
-$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null;modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
+$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null,supportClose=!!(active.supportChat&&active.supportTicket&&isStaff()&&String(active.supportTicket.status||"open").toLowerCase()!=="closed");modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(supportClose?'<button id="support-chat-close" data-ticket-id="'+esc(active.supportTicket.id)+'" style="width:100%;margin:5px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">✓ Закрыть обращение</button>':"")+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 let kolorAIHistory=[];
 async function askKolorAI(){
