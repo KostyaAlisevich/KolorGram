@@ -536,6 +536,31 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
 .kg-message-search-results{display:flex;flex-direction:column;gap:7px;max-height:55dvh;overflow:auto}
 .kg-message-search-results button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;padding:11px;text-align:left;background:#21182c;border:1px solid #4c3861;border-radius:12px;color:#eee}
 .kg-message-search-results button small{color:#b6a6c7;font-size:10px}
+
+/* KG mobile usability pass */
+@media(max-width:700px){
+ html,body{min-height:100%;overscroll-behavior-y:contain}
+ .chathead{gap:7px;min-width:0}
+ .chathead>div{min-width:0;flex:1}
+ #peername,#peerstatus{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+ .chathead button{min-width:36px;min-height:36px}
+ #chat-search{font-size:22px}
+ .chatview{min-height:0;min-width:0}
+ .messages{min-height:0;overscroll-behavior:contain;scrollbar-width:thin}
+ .msg{overflow-wrap:anywhere;word-break:break-word}
+ .msg .tools{display:flex;flex-wrap:wrap;gap:4px}
+ .msg .tools button{min-width:32px;min-height:30px;padding:4px 6px}
+ #kg-reply-preview{margin:0 9px 6px}
+ .attachbar{gap:6px;padding-left:9px;padding-right:9px}
+ .attachbar button{min-width:0;flex:1;padding:9px 6px;font-size:12px}
+ #send{gap:7px}
+ #body{min-width:0;max-height:120px}
+ #send>button{min-width:44px;min-height:44px}
+ .kg-message-search-results{max-height:52dvh}
+}
+@media(prefers-reduced-motion:reduce){
+ .kg-dialog,.kg-dialog-card,.modal,.modalbox{animation:none!important;transition:none!important}
+}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
