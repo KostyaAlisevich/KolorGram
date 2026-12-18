@@ -1812,14 +1812,35 @@ async function kgRenderRoute(route=kgRoute()){
    page.innerHTML=kgPageHeader(route)+'<div class="kg-page-grid"><div class="kg-page-card"><h3>✦ Kolor AI</h3><p>Умный помощник прямо в мессенджере.</p><button class="kg-action" data-kg-service="ai">Открыть Kolor AI</button></div><div class="kg-page-card"><h3>🪙 Магазин</h3><p>Баланс коинов, каталог товаров и история операций.</p><button class="kg-action" data-kg-service="shop">Открыть магазин</button></div><div class="kg-page-card"><h3>🎁 Подарки</h3><p>Покупай подарки, храни их в инвентаре и отправляй другим пользователям.</p><button class="kg-action" id="kg-open-gift-shop">Магазин подарков</button></div><div class="kg-page-card"><h3>🎨 Темы</h3><p>Настрой внешний вид KolorGram.</p><button class="kg-action" data-kg-route="settings">Настроить тему</button></div><div class="kg-page-card"><h3>◉ Мой профиль</h3><p>Аватар, обложка, информация и публикации.</p><button class="kg-action" data-kg-route="profile">Открыть профиль</button></div><div class="kg-page-card"><h3>⚙ Настройки</h3><p>Параметры аккаунта и приложения.</p><button class="kg-action" data-kg-route="settings">Открыть настройки</button></div></div><div class="kg-page-card" style="margin-top:14px"><h3>🎁 Мой инвентарь подарков</h3><p>Подарки, которые ты купил и ещё не отправил.</p><div class="kg-page-list">'+(giftCards||'<div class="kg-page-empty">Пока нет купленных подарков.</div>')+'</div></div><div class="kg-page-card" style="margin-top:14px"><h3>🛍️ Мои товары</h3><div class="kg-page-list">'+(productCards||'<div class="kg-page-empty">Купленных товаров пока нет.</div>')+'</div></div>';
   }else if(route==="calls"){
    const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
-   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-card"><h3>Аудиозвонки</h3><p>Чтобы позвонить, выбери контакт и открой личный чат. Кнопка телефона находится в верхней панели беседы.</p><button class="kg-action" data-kg-route="contacts">Выбрать контакт</button></div><h3 style="margin:22px 0 10px">Контакты для звонка</h3><div class="kg-page-list">'+people.slice(0,30).map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Открыть чат</button>')).join("")+'</div>';
+   let historyHtml="";
+   try{
+    const {data:history,error:historyError}=await supabaseClient.from("calls").select("id,caller_id,receiver_id,status,created_at,ended_at").or("caller_id.eq."+me.supabaseId+",receiver_id.eq."+me.supabaseId).order("created_at",{ascending:false}).limit(40);
+    if(historyError)throw historyError;
+    const statusNames={ringing:"Исходящий вызов",accepted:"Принят",ended:"Завершён",missed:"Пропущен",rejected:"Отклонён",cancelled:"Отменён",failed:"Ошибка"};
+    historyHtml=(history||[]).map(row=>{
+     const outgoing=String(row.caller_id)===String(me.supabaseId),peerId=outgoing?row.receiver_id:row.caller_id,person=db.users.find(u=>String(u.supabaseId)===String(peerId));
+     const name=person?.displayName||person?.display_name||person?.username||"Пользователь",date=row.created_at?new Date(row.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Дата неизвестна";
+     return '<div class="kg-page-row"><div class="kg-page-avatar">☎</div><div><b>'+esc(name)+'</b><small>'+esc(outgoing?"Исходящий":"Входящий")+' · '+esc(statusNames[row.status]||row.status||"Звонок")+' · '+esc(date)+'</small></div><button class="kg-action" data-kg-contact-message="'+esc(peerId)+'">Открыть чат</button></div>';
+    }).join("")||'<div class="kg-page-empty">История звонков пока пуста.</div>';
+   }catch(historyError){historyHtml='<div class="kg-page-empty">Не удалось загрузить историю звонков: '+esc(historyError.message||String(historyError))+'</div>'}
+   const contactRows=people.map(u=>kgPersonRow(u,'<button class="kg-action" data-kg-contact-message="'+esc(u.supabaseId)+'">Открыть чат</button>')).join("");
+   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-card"><h3>☎ Аудиозвонки</h3><p>Здесь отображаются ваши последние вызовы. Чтобы начать новый аудиозвонок, открой личный чат и нажми кнопку телефона вверху.</p></div><div class="kg-contacts-toolbar"><div><b>История звонков</b><small>Последние 40 вызовов</small></div><button class="kg-action" id="kg-calls-refresh">Обновить</button></div><div class="kg-page-list">'+historyHtml+'</div><div class="kg-contacts-toolbar" style="margin-top:22px"><div><b>Новый аудиозвонок</b><small>Выбери пользователя, чтобы открыть личный чат</small></div><input class="kg-page-search" id="kg-call-contact-search" placeholder="Поиск контакта" autocomplete="off"></div><div class="kg-page-list" id="kg-call-contact-list">'+(contactRows||'<div class="kg-page-empty">Пока нет доступных контактов.</div>')+'</div>';
   }
  }catch(err){console.error("KolorGram page:",err);page.innerHTML=kgPageHeader(route)+'<div class="kg-page-empty">Не удалось загрузить раздел: '+esc(err.message||String(err))+'</div><button class="kg-action" data-kg-route="'+esc(route)+'">Повторить</button>'}
 }
 window.addEventListener("hashchange",()=>kgRenderRoute());
+document.addEventListener("input",e=>{
+ if(e.target.id!=="kg-call-contact-search")return;
+ const q=e.target.value.trim().toLocaleLowerCase("ru"),list=$("#kg-call-contact-list");if(!list)return;
+ let count=0;list.querySelectorAll(".kg-page-row").forEach(row=>{const match=row.textContent.toLocaleLowerCase("ru").includes(q);row.hidden=!match;if(match)count++});
+ let empty=list.querySelector(".kg-call-search-empty");
+ if(!empty){empty=document.createElement("div");empty.className="kg-page-empty kg-call-search-empty";list.append(empty)}
+ empty.textContent=count?"":"Контакты не найдены.";empty.hidden=!!count;
+});
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button");if(!b)return;
  try{
+  if(b.id==="kg-calls-refresh"){await kgRenderRoute("calls");return}
   if(b.dataset.kgRoute){kgNavigate(b.dataset.kgRoute);return}
   if(b.dataset.kgContactProfile){await openProfile(b.dataset.kgContactProfile);return}
   if(b.dataset.kgContactMessage){
