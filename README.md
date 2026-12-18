@@ -30,6 +30,7 @@ Run these SQL files in Supabase Dashboard → SQL Editor, in this order. Existin
 6. `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`
 7. `SUPABASE_KOLORGRAM_SHOP.sql`
 8. `SUPABASE_GIFTS.sql`
+9. `SUPABASE_MEDIA_SYSTEM_V2.sql`
 
 The coins/support-close migration requires `SUPABASE_SUPPORT.sql` and the base profile/support tables. The shop migration requires `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`. The gifts migration also requires the coin balances and ledger tables from `SUPABASE_COINS_AND_SUPPORT_CLOSE.sql`. The hardening migration expects the existing base tables used by the app: `profiles`, `chats`, `chat_members`, `messages`, `message_reads`, `message_reactions`, `calls`, `call_signals`, `support_tickets`, and `support_replies`. It creates the message read-receipt and reaction tables if missing, adds public/official-channel flags, configures the private attachments bucket, installs RLS policies, server-side role/moderation functions, an AI rate-limit table, and Realtime publication entries. It does not drop application tables or message data.
 
