@@ -319,6 +319,8 @@ async function loadSupportCenter(staffView=false){
   modal(staffView?"Очередь поддержки":"Поддержка KolorGram",`${createForm}<h3>${staffView?"Все обращения":"Мои обращения"}</h3>${rows||"<p>Обращений пока нет.</p>"}`);
 }
 async function openSupportThread(ticketId){
+ // Refresh the signed-in user role from Supabase before deciding which controls to show.
+ if(me?.supabaseId){const roleResult=await supabaseClient.from("profiles").select("role").eq("id",me.supabaseId).maybeSingle();if(!roleResult.error&&roleResult.data){me.role=roleResult.data.role||"user";const local=db.users.find(u=>String(u.supabaseId)===String(me.supabaseId));if(local)local.role=me.role;}}
  const {data:t,error}=await supabaseClient.from("support_tickets").select("*").eq("id",ticketId).single();
  if(error){toast("Не удалось открыть обращение: "+error.message);return}
  const {data:replies,error:replyError}=await supabaseClient.from("support_replies").select("*").eq("ticket_id",ticketId).order("created_at");
