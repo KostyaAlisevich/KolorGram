@@ -386,6 +386,129 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
 @keyframes kgSupportSpin{to{transform:rotate(360deg)}}
 @media(max-width:600px){.kg-support-shell{gap:12px}.kg-support-hero{padding:16px;border-radius:15px}.kg-support-hero h2{font-size:18px}.kg-support-hero-mark{width:39px;height:39px;flex-basis:39px}.kg-support-stats{gap:6px}.kg-support-stats>div{padding:9px}.kg-support-stats b{font-size:17px}.kg-support-stats span{font-size:9px}#kg-support-cards{grid-template-columns:1fr}.kg-support-compose{padding:13px}.kg-support-thread-head{flex-wrap:wrap}.kg-support-thread-head>.kg-support-status{margin-left:52px}.kg-support-message{max-width:94%}.kg-support-reply-box>div{align-items:flex-start;flex-direction:column}.kg-support-reply-box button{width:100%}}
 
+
+/* KG_MODAL_DESIGN_SYSTEM_V2 — unified KolorGram modal styling */
+.modal{
+  z-index:300;
+  padding:clamp(10px,3vw,24px);
+  background:rgba(7,5,12,.78);
+  -webkit-backdrop-filter:blur(16px) saturate(125%);
+  backdrop-filter:blur(16px) saturate(125%);
+  animation:kgModalFade .18s ease-out;
+}
+.modalbox{
+  width:min(480px,100%);
+  max-width:100%;
+  max-height:min(88dvh,900px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:clamp(18px,4vw,26px);
+  color:#f7f1ff;
+  background:
+    radial-gradient(ellipse at 100% 0,rgba(155,107,232,.16),transparent 48%),
+    linear-gradient(155deg,#211a2d 0%,#191321 58%,#15101d 100%);
+  border:1px solid rgba(183,145,235,.32);
+  border-radius:23px;
+  box-shadow:0 28px 100px rgba(0,0,0,.72),0 0 0 1px rgba(255,255,255,.025) inset,0 0 42px rgba(132,81,197,.13);
+  scrollbar-width:thin;
+  scrollbar-color:#60447e transparent;
+  animation:kgModalRise .2s cubic-bezier(.2,.8,.2,1);
+}
+.modalbox #modtitle{
+  margin:0 42px 17px 0;
+  color:#fff;
+  font-size:clamp(17px,3vw,21px);
+  line-height:1.25;
+  font-weight:800;
+  letter-spacing:-.55px;
+}
+.modalbox #close{
+  position:absolute;
+  top:15px;
+  right:15px;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  padding:0;
+  color:#e9dcf8;
+  background:rgba(255,255,255,.065);
+  border:1px solid rgba(190,158,231,.2);
+  border-radius:12px;
+  font-size:19px;
+  transition:background .16s,border-color .16s,transform .16s;
+}
+.modalbox #close:hover{background:rgba(155,107,232,.2);border-color:rgba(190,158,231,.48)}
+#modbody{gap:11px;color:#dcd0e9;line-height:1.5}
+#modbody h1,#modbody h2,#modbody h3{color:#fff;letter-spacing:-.35px}
+#modbody p{color:#c0b2ce;line-height:1.6}
+#modbody label{display:block;color:#cdbbe2;font-size:12px;font-weight:700;margin:3px 0}
+#modbody input:not([type=checkbox]):not([type=radio]):not([type=file]),
+#modbody textarea,#modbody select,
+.modalbox>input:not([type=checkbox]):not([type=radio]):not([type=file]),
+.modalbox>textarea,.modalbox>select{
+  width:100%;
+  min-height:43px;
+  margin:3px 0;
+  padding:11px 13px;
+  color:#fff;
+  background:rgba(9,7,15,.58);
+  border:1px solid rgba(173,139,215,.25);
+  border-radius:12px;
+  outline:none;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.16);
+}
+#modbody input:focus,#modbody textarea:focus,#modbody select:focus,
+.modalbox>input:focus,.modalbox>textarea:focus,.modalbox>select:focus{
+  border-color:#a779ff;
+  box-shadow:0 0 0 3px rgba(167,121,255,.14);
+}
+#modbody textarea{min-height:88px;resize:vertical}
+#modbody input::placeholder,#modbody textarea::placeholder{color:#887b98}
+#modbody input[type=file]{width:100%;max-width:100%;padding:10px;color:#cdbce0;background:rgba(9,7,15,.45);border:1px dashed rgba(173,139,215,.35);border-radius:12px;font-size:11px}
+#modbody input[type=checkbox],#modbody input[type=radio]{accent-color:#a779ff}
+.modalbox button:not(#close),#modbody button{
+  min-height:39px;
+  padding:9px 13px;
+  color:#f6efff;
+  background:linear-gradient(145deg,rgba(67,49,91,.96),rgba(43,32,59,.98));
+  border:1px solid rgba(183,145,235,.24);
+  border-radius:11px;
+  font-size:12px;
+  font-weight:650;
+  transition:filter .16s,border-color .16s,transform .16s,background .16s;
+}
+.modalbox button:not(#close):hover,#modbody button:hover{filter:brightness(1.14);border-color:rgba(198,165,244,.48)}
+.modalbox button.primary,#modbody button.primary,
+.modalbox button[type=submit],#modbody button[type=submit]{
+  color:#fff;
+  background:linear-gradient(120deg,#a779ff,#7543d5);
+  border-color:rgba(214,190,255,.35);
+  box-shadow:0 6px 18px rgba(111,69,174,.24);
+}
+.modalbox button.danger,#modbody button.danger,
+.modalbox button[data-danger],#modbody button[data-danger]{
+  color:#ffdce2;
+  background:linear-gradient(145deg,rgba(130,48,70,.42),rgba(74,29,44,.7));
+  border-color:rgba(230,125,150,.3);
+}
+#modbody>small,.modalbox small{color:#a99ab8;line-height:1.5}
+#modbody hr,.modalbox hr{width:100%;border:0;border-top:1px solid rgba(190,158,231,.14);margin:5px 0}
+#modbody img{max-width:100%;border-radius:13px}
+#modbody pre{max-width:100%;overflow:auto;padding:12px;background:rgba(7,5,12,.5);border:1px solid rgba(183,145,235,.16);border-radius:12px}
+.modalbox::-webkit-scrollbar{width:7px}
+.modalbox::-webkit-scrollbar-thumb{background:#60447e;border-radius:20px}
+@keyframes kgModalFade{from{opacity:0}to{opacity:1}}
+@keyframes kgModalRise{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:700px){
+  .modal{align-items:end;padding:8px 8px max(8px,env(safe-area-inset-bottom))}
+  .modalbox{width:100%;max-height:calc(100dvh - 16px - env(safe-area-inset-top));padding:19px 16px max(18px,env(safe-area-inset-bottom));border-radius:22px 22px 17px 17px}
+  .modalbox #close{top:12px;right:12px;width:34px;height:34px}
+  .modalbox #modtitle{font-size:18px;margin-bottom:14px}
+  #modbody{gap:10px}
+  #modbody button,.modalbox button:not(#close){min-height:42px}
+}
+
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
