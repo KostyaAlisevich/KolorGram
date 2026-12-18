@@ -189,12 +189,7 @@ from public.kg_shop_purchases p
 left join public.kg_shop_products pr on pr.id=p.product_id
 where p.product_id is not null
 group by p.user_id,p.product_id
-on conflict(user_id,product_id) do update
-set quantity=greatest(public.kg_shop_inventory.quantity,excluded.quantity),
-    product_name=excluded.product_name,
-    image_url=coalesce(excluded.image_url,public.kg_shop_inventory.image_url),
-    price=excluded.price,
-    updated_at=now();
+on conflict(user_id,product_id) do nothing;
 
 create or replace function public.kg_send_owned_shop_product(
  p_recipient_id uuid,
@@ -241,3 +236,70 @@ end;
 $$;
 revoke all on function public.kg_send_owned_shop_product(uuid,uuid,text,boolean) from public,anon;
 grant execute on function public.kg_send_owned_shop_product(uuid,uuid,text,boolean) to authenticated;
+
+
+-- Updated purchase function: every new shop purchase also adds one inventory item.
+create or replace function public.kg_buy_shop_product(p_product_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid;
+  v_product public.kg_shop_products%rowtype;
+  v_balance bigint;
+begin
+  v_user_id := auth.uid();
+  if v_user_id is null then raise exception 'Необходима авторизация'; end if;
+
+  select * into v_product
+  from public.kg_shop_products
+  where id = p_product_id and is_active = true
+  for update;
+  if not found then raise exception 'Товар не найден или недоступен'; end if;
+  if v_product.stock is not null and v_product.stock <= 0 then
+    raise exception 'Товар закончился';
+  end if;
+
+  select balance into v_balance
+  from public.kg_coin_balances
+  where user_id = v_user_id
+  for update;
+  if not found or v_balance < v_product.price then
+    raise exception 'Недостаточно коинов';
+  end if;
+
+  update public.kg_coin_balances
+  set balance = balance - v_product.price, updated_at = now()
+  where user_id = v_user_id;
+
+  insert into public.kg_coin_ledger(user_id,actor_id,amount,reason)
+  values(v_user_id,null,-v_product.price,'Покупка: '||v_product.name);
+
+  insert into public.kg_shop_purchases(user_id,product_id,product_name,price)
+  values(v_user_id,v_product.id,v_product.name,v_product.price);
+
+  insert into public.kg_shop_inventory(user_id,product_id,product_name,image_url,price,quantity,updated_at)
+  values(v_user_id,v_product.id,v_product.name,v_product.image_url,v_product.price,1,now())
+  on conflict(user_id,product_id) do update
+  set quantity=public.kg_shop_inventory.quantity+1,
+      product_name=excluded.product_name,
+      image_url=excluded.image_url,
+      price=excluded.price,
+      updated_at=now();
+
+  if v_product.stock is not null then
+    update public.kg_shop_products
+    set stock=stock-1,updated_at=now()
+    where id=v_product.id;
+  end if;
+
+  return jsonb_build_object(
+    'success',true,'product',v_product.name,
+    'spent',v_product.price,'balance',v_balance-v_product.price
+  );
+end;
+$$;
+revoke all on function public.kg_buy_shop_product(uuid) from public;
+grant execute on function public.kg_buy_shop_product(uuid) to authenticated;
