@@ -842,6 +842,7 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="wall-gift-shop")await openGiftShop();
  const buyButton=e.target.closest("[data-gift-buy]");if(buyButton)await buyGift(buyButton.dataset.giftBuy);
  const ownedGiftButton=e.target.closest("[data-owned-gift-send]");if(ownedGiftButton)await sendOwnedGift(ownedGiftButton.dataset.ownedGiftSend);
+ const ownedShopGiftButton=e.target.closest("[data-owned-shop-gift-send]");if(ownedShopGiftButton)await sendOwnedShopProduct(ownedShopGiftButton.dataset.ownedShopGiftSend);
  if(e.target.dataset.giftSend)await sendSelectedGift(e.target.dataset.giftSend);
 
  if(e.target.id==="wall-save-profile"){
@@ -1080,25 +1081,9 @@ async function loadGiftInventory(userId=me?.supabaseId){
 }
 async function loadShopInventory(userId=me?.supabaseId){
  if(!userId)return [];
- const {data:purchases,error}=await supabaseClient.from("kg_shop_purchases").select("product_id,product_name,price,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(200);
+ const {data,error}=await supabaseClient.from("kg_shop_inventory").select("product_id,product_name,image_url,price,quantity,updated_at").eq("user_id",userId).gt("quantity",0).order("updated_at",{ascending:false});
  if(error)throw error;
- if(!purchases?.length)return [];
- const counts=new Map();
- for(const item of purchases){
-  const key=String(item.product_id||item.product_name);
-  const old=counts.get(key)||{product_id:item.product_id,name:item.product_name,quantity:0,lastBought:item.created_at,price:item.price};
-  old.quantity++;
-  counts.set(key,old);
- }
- const ids=[...new Set(purchases.map(x=>x.product_id).filter(Boolean))];
- let products=[];
- if(ids.length){
-  const result=await supabaseClient.from("kg_shop_products").select("id,name,description,image_url").in("id",ids);
-  if(result.error)throw result.error;
-  products=result.data||[];
- }
- const byId=new Map(products.map(p=>[String(p.id),p]));
- return [...counts.values()].map(item=>({...item,...(byId.get(String(item.product_id))||{})}));
+ return (data||[]).map(item=>({...item,name:item.product_name}));
 }
 async function openGiftShop(){
  const {data:gifts,error}=await supabaseClient.from("kg_gifts").select("id,name,description,image_url,price,rarity").eq("is_active",true).order("price");
@@ -1114,11 +1099,24 @@ async function buyGift(giftId){
  await openProfile(me.supabaseId);
 }
 async function openGiftInventory(recipientId){
- const inventory=await loadGiftInventory();
- if(!inventory.length)return toast("В инвентаре пока нет подарков. Сначала купи их в магазине.");
- const cards=inventory.map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #49365d;border-radius:14px;background:#241b30"><img src="'+esc(safeHttpUrl(g.image_url))+'" alt="" style="width:58px;height:58px;object-fit:contain"><span style="flex:1"><b>'+esc(g.name)+'</b><small style="display:block;color:#b9a9c9">В наличии: '+g.quantity+'</small></span><button data-owned-gift-send="'+esc(g.id)+'">Отправить</button></div>').join("");
  giftRecipientId=String(recipientId||"");
- modal("Мои подарки",'<p>Выбери подарок, который хочешь отправить этому пользователю.</p><div style="display:flex;flex-direction:column;gap:8px">'+cards+'</div>');
+ if(!giftRecipientId||giftRecipientId===String(me.supabaseId))return toast("Выбери другого пользователя");
+ let inventory=[],shopInventory=[];
+ try{[inventory,shopInventory]=await Promise.all([loadGiftInventory(),loadShopInventory()]);}
+ catch(error){return toast("Не удалось загрузить инвентарь: "+error.message)}
+ const giftCards=inventory.map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #49365d;border-radius:14px;background:#241b30"><img src="'+esc(safeHttpUrl(g.image_url))+'" alt="" style="width:58px;height:58px;object-fit:contain"><span style="flex:1"><b>'+esc(g.name)+'</b><small style="display:block;color:#b9a9c9">В наличии: '+g.quantity+'</small></span><button data-owned-gift-send="'+esc(g.id)+'">Отправить</button></div>').join("");
+ const shopCards=shopInventory.map(p=>'<div style="display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #49365d;border-radius:14px;background:#241b30">'+(safeHttpUrl(p.image_url)?'<img src="'+esc(safeHttpUrl(p.image_url))+'" alt="" style="width:58px;height:58px;object-fit:contain">':'<div style="width:58px;height:58px;display:grid;place-items:center;font-size:28px">🎁</div>')+'<span style="flex:1"><b>'+esc(p.product_name)+'</b><small style="display:block;color:#b9a9c9">В наличии: '+p.quantity+'</small></span><button data-owned-shop-gift-send="'+esc(p.product_id)+'">Отправить</button></div>').join("");
+ if(!giftCards&&!shopCards)return toast("В инвентаре пока нет подарков. Сначала купи их в магазине.");
+ modal("Мои подарки",'<p>Выбери купленный подарок, который хочешь отправить этому пользователю.</p><h3>Подарки KolorGram</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Нет подарков из каталога профиля.</p>')+'</div><h3>Купленные товары магазина</h3><div style="display:flex;flex-direction:column;gap:8px">'+(shopCards||'<p class="empty">Нет купленных товаров.</p>')+'</div>');
+}
+async function sendOwnedShopProduct(productId){
+ const message=prompt("Подпись к подарку (необязательно):","")||"";
+ if(message.length>180)return toast("Подпись слишком длинная");
+ const isPrivate=confirm("Сделать подарок приватным? ОК — приватный, Отмена — публичный.");
+ const {data,error}=await supabaseClient.rpc("kg_send_owned_shop_product",{p_recipient_id:giftRecipientId,p_product_id:productId,p_message:message,p_is_private:isPrivate});
+ if(error)return toast("Не удалось отправить купленный подарок: "+error.message);
+ toast("Подарок отправлен: "+(data?.gift_name||"готово"));
+ $("#modal").classList.add("hidden");
 }
 async function sendOwnedGift(giftId){
  const message=prompt("Подпись к подарку (необязательно):","")||"";
