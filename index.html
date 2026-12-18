@@ -812,7 +812,7 @@ function getChatPrefs(c){ensureChatPrefs();return chatPrefs[chatPrefKey(c)]||{pi
 function saveChatPrefs(c,patch){ensureChatPrefs();const key=chatPrefKey(c);chatPrefs[key]={...getChatPrefs(c),...patch};try{localStorage.setItem("kolorgram_chat_prefs_"+chatPrefsOwner,JSON.stringify(chatPrefs))}catch(e){}renderChats()}
 function renderChats(){
  const list=chats.filter(c=>filter==="all"||c.type===filter).sort((a,b)=>Number(getChatPrefs(b).pinned)-Number(getChatPrefs(a).pinned));
- $("#chats").innerHTML=list.map(c=>{const n=unreadCount(c),peer=c.type==="direct"?directChatPeer(c):null,avatar=safeHttpUrl(peer?.avatarUrl||peer?.avatar_url);const face=avatar?'<img src="'+esc(avatar)+'" alt="Аватар" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">':(c.type==="channel"?"▣":c.type==="group"?"♧":esc((chatTitle(c)||"?")[0].toUpperCase()));return '<div class="chatitem '+(active&&active.id===c.id?"active":"")+'" data-id="'+esc(c.id)+'"><i>'+face+'</i><div><b>'+esc(chatTitle(c))+'</b><small>'+esc(c.messages.at(-1)?.body||c.description||"Начните общение")+'</small></div>'+(getChatPrefs(c).pinned?'<span title="Закреплено" style="color:#c6a4ff;margin-left:auto">📌</span>':"")+(getChatPrefs(c).muted?'<span title="Уведомления отключены" style="color:#a99bb8">🔕</span>':"")+(n?'<span class="unread-badge">'+(n>99?"99+":n)+'</span>':"")+'</div>'}).join("")||'<p class="empty">Чатов пока нет</p>';
+ $("#chats").innerHTML=list.map(c=>{const n=unreadCount(c),peer=c.type==="direct"?directChatPeer(c):null,avatar=safeHttpUrl(c.communityAvatarUrl||peer?.avatarUrl||peer?.avatar_url);const face=avatar?'<img src="'+esc(avatar)+'" alt="Аватар" loading="eager" referrerpolicy="no-referrer" onerror="this.remove()">':(c.type==="channel"?"▣":c.type==="group"?"♧":esc((chatTitle(c)||"?")[0].toUpperCase()));return '<div class="chatitem '+(active&&active.id===c.id?"active":"")+'" data-id="'+esc(c.id)+'"><i>'+face+'</i><div><b>'+esc(chatTitle(c))+'</b><small>'+esc(c.messages.at(-1)?.body||c.description||"Начните общение")+'</small></div>'+(getChatPrefs(c).pinned?'<span title="Закреплено" style="color:#c6a4ff;margin-left:auto">📌</span>':"")+(getChatPrefs(c).muted?'<span title="Уведомления отключены" style="color:#a99bb8">🔕</span>':"")+(n?'<span class="unread-badge">'+(n>99?"99+":n)+'</span>':"")+'</div>'}).join("")||'<p class="empty">Чатов пока нет</p>';
  document.querySelectorAll(".chatitem[data-id]").forEach(x=>x.onclick=()=>openChat(x.dataset.id));
 }
 function createChat(type,title,members,extra={}){const c={id:db.nextChat++,type,title,members:[...new Set(members)],messages:[],createdAt:Date.now(),...extra};db.chats.push(c);save();return c}
@@ -1169,6 +1169,26 @@ async function loadRemoteChats(){
   else console.warn("KolorGram reactions:",reactionError.message);
  }
  db.chats=(chatRows||[]).filter(c=>!(c.type==="group"&&c.title==="Поддержка KolorGram")).map(c=>({id:c.id,type:(c.type==="private"||(c.type==="group"&&c.title==="Kolor Bot"))?"direct":c.type,title:c.title||"",createdAt:c.created_at,members:(allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>m.user_id),memberRoles:Object.fromEntries((allMembers||[]).filter(m=>m.chat_id===c.id).map(m=>[String(m.user_id),m.member_role])),messages:byChat.get(c.id)||[],isPublic:!!c.is_public,isOfficial:!!c.is_official,remote:true}));
+ // Load official community metadata so its DM thread can use the community avatar.
+ const officialCommunityId="1c645e1a-e7e0-4234-9c56-0a8002eb3d03";
+ const {data:officialCommunity,error:officialCommunityError}=await supabaseClient.from("kg_communities").select("id,name,avatar_url").eq("id",officialCommunityId).maybeSingle();
+ if(officialCommunityError)console.warn("Official community metadata:",officialCommunityError.message);
+ if(officialCommunity){
+  const officialTitle="Сообщество: "+officialCommunity.name;
+  const officialThreads=db.chats.filter(c=>c.title===officialTitle&&c.remote);
+  for(const c of officialThreads)c.communityAvatarUrl=officialCommunity.avatar_url||null;
+  // Present old duplicate threads as one inbox item without deleting any database messages.
+  if(officialThreads.length>1){
+   officialThreads.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+   const primary=officialThreads[0],merged=new Map();
+   for(const thread of officialThreads)for(const message of (thread.messages||[]))merged.set(String(message.id),message);
+   primary.messages=[...merged.values()].sort((a,b)=>new Date(a.created_at||0)-new Date(b.created_at||0));
+   primary.members=[...new Set(officialThreads.flatMap(thread=>thread.members||[]))];
+   const duplicateIds=new Set(officialThreads.slice(1).map(thread=>String(thread.id)));
+   db.chats=db.chats.filter(c=>!duplicateIds.has(String(c.id)));
+   if(active&&duplicateIds.has(String(active.id)))active=primary;
+  }
+ }
  for(const c of db.chats){for(const m of c.messages){if(m.file_url&&!m.file_url.startsWith("http://")&&!m.file_url.startsWith("https://")){const signed=await supabaseClient.storage.from("attachments").createSignedUrl(m.file_url,86400);if(!signed.error)m.fileHref=signed.data.signedUrl;}else if(m.file_url)m.fileHref=m.file_url;}}
  await loadRemoteUsers();await loadSupportChats();refreshChats();if(active){active=db.chats.find(c=>c.id===active.id)||null;if(active)renderMessages();else{$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden")}}
 }
