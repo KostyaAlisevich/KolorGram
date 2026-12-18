@@ -2214,24 +2214,29 @@ async function kgSaveCommunityAvatar(id){
  const {data:membership,error:membershipError}=await supabaseClient.from("kg_community_members").select("role").eq("community_id",id).eq("user_id",me.supabaseId).maybeSingle();
  if(membershipError)return toast("Не удалось проверить права: "+membershipError.message);
  if(!(membership?.role==="owner"||membership?.role==="admin"||hasRole("creator","deputy")))return toast("Менять аватарку могут только владелец и администратор");
- const button=$("#kg-community-avatar-save");if(button){button.disabled=true;button.textContent="Загружаем…";}
+ const button=$("#kg-community-avatar-save");
+ const setStatus=(value)=>{if(button){button.disabled=true;button.textContent=value;}};
+ const withTimeout=(promise,label)=>Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(Error(label+": сервер не ответил за 25 секунд. Проверьте подключение и настройки Supabase Storage.")),25000))]);
+ setStatus("Подготовка фото…");
  try{
   const bytes=await file.arrayBuffer(),blob=new Blob([bytes],{type:file.type});
   const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
   const path=me.supabaseId+"/community-"+id+"-"+Date.now()+"."+ext;
-  const {error:uploadError}=await supabaseClient.storage.from("profile-media").upload(path,blob,{contentType:file.type,upsert:false});
+  setStatus("Загружаем фото…");
+  const {error:uploadError}=await withTimeout(supabaseClient.storage.from("profile-media").upload(path,blob,{contentType:file.type,upsert:false}),"Загрузка фото");
   if(uploadError)throw uploadError;
   const url=supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
-  const {data:updated,error:updateError}=await supabaseClient.from("kg_communities").update({avatar_url:url}).eq("id",id).select("id,avatar_url").maybeSingle();
+  setStatus("Сохраняем аватарку…");
+  const {data:updated,error:updateError}=await withTimeout(supabaseClient.from("kg_communities").update({avatar_url:url}).eq("id",id).select("id,avatar_url").maybeSingle(),"Сохранение ссылки аватарки");
   if(updateError)throw updateError;
-  if(!updated?.id)throw Error("Supabase не сохранил аватарку. Проверьте RLS-политику UPDATE для kg_communities.");
+  if(!updated?.id)throw Error("Фото загрузилось, но запись сообщества не обновилась. Проверьте RLS-политику UPDATE для kg_communities.");
   const cached=kgCommunityCache.find(c=>String(c.id)===String(id));if(cached)cached.avatar_url=url;
   toast("Аватарка сообщества обновлена");
   await kgOpenCommunity(id);
  }catch(err){
   console.error("KolorGram community avatar upload failed",err);
   toast("Не удалось изменить аватарку: "+(err.message||"неизвестная ошибка"));
-  if(button){button.disabled=false;button.textContent="Сохранить аватарку";}
+  if(button){button.disabled=false;button.textContent="Повторить сохранение";}
  }
 }
 async function kgOpenCommunity(id){
