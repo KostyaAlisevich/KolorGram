@@ -1369,12 +1369,17 @@ $("#staffpanel").onclick=renderAdminPanel;
 $("#notifications-btn").onclick=async()=>{await loadNotifications();openNotifications()};
 $("#logout").onclick=async()=>{try{if(activeCall)await finishAudioCall("ended");if(recorder&&recorder.state!=="inactive")recorder.stop();await supabaseClient?.auth.signOut()}catch(e){}localStorage.removeItem(DB_KEY+"_session");if(me?.supabaseId)localStorage.removeItem("kolorgram_chat_prefs_"+me.supabaseId);localStorage.removeItem(DB_KEY);me=null;active=null;location.reload()};
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));renderChats()});
+function kgDraftKey(chatId){return "kolorgram_draft_"+String(me?.supabaseId||me?.id||"guest")+"_"+String(chatId)}
+function kgSaveDraft(chatId,value){if(!chatId)return;try{const textValue=String(value||"");if(textValue)localStorage.setItem(kgDraftKey(chatId),textValue);else localStorage.removeItem(kgDraftKey(chatId))}catch(err){console.warn("Draft save:",err)}}
+function kgLoadDraft(chatId){try{return localStorage.getItem(kgDraftKey(chatId))||""}catch(err){return ""}}
 function openChat(id){
+ if(active)kgSaveDraft(active.id,$("#body")?.value||"");
  active=chats.find(x=>String(x.id)===String(id));if(!active)return;
  startTypingChannel(active);markChatRead(active).catch(err=>console.warn('Read receipt:',err));
  $("#welcome").classList.add("hidden");$("#chatview").classList.remove("hidden");$("#app").classList.add("openchat");
  $("#peername").textContent=chatTitle(active);$("#peerstatus").textContent=active.supportChat?(active.supportTicket?"Обращение · "+(active.supportTicket.status==="closed"?"закрыто":"открыто"):"Напишите нам — создадим заявку"):active.title==="Kolor Bot"?"ИИ-помощник KolorGram":active.type==="channel"?"Канал":active.type==="group"?"Группа":"Личный чат";
  $("#peerletter").textContent=(chatTitle(active)||"K")[0].toUpperCase();
+ $("#body").value=kgLoadDraft(active.id);
  const readOnlySupport=!!active.supportChat&&!!active.supportTicket&&active.supportTicket.status==="closed";
  const readOnlyChannel=active.type==="channel"&&!["owner","admin"].includes(active.memberRoles?.[String(me.supabaseId)]);
  const readOnly=readOnlySupport||readOnlyChannel;
@@ -1471,7 +1476,7 @@ $("#send").onsubmit=async e=>{
  const chatId=active.id;
  const sent=await sendMessage(body);
  if(!sent)return;
- $("#body").value="";
+ $("#body").value="";kgSaveDraft(chatId,"");
  if(!isKolorBot)return;
  const log=$("#messages");
  const pending=document.createElement("div");
@@ -1489,7 +1494,7 @@ $("#send").onsubmit=async e=>{
   toast(err.message||"Kolor Bot не смог ответить");
  }
 };
-$("#body").oninput=()=>sendTypingState(true);
+$("#body").oninput=()=>{if(active)kgSaveDraft(active.id,$("#body").value);sendTypingState(true)};
 $("#body").onblur=()=>sendTypingState(false);
 $("#body").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendTypingState(false);$("#send").requestSubmit()}};
 $("#back").onclick=()=>$("#app").classList.remove("openchat");
