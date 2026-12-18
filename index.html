@@ -509,6 +509,21 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
   #modbody button,.modalbox button:not(#close){min-height:42px}
 }
 
+
+/* KG_CUSTOM_SYSTEM_DIALOGS */
+.kg-dialog{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:18px;background:rgba(5,3,9,.76);backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px);animation:kgModalFade .16s ease}
+.kg-dialog.hidden{display:none!important}
+.kg-dialog-card{width:min(440px,100%);padding:23px;color:#f7f1ff;background:radial-gradient(ellipse at 100% 0,rgba(167,121,255,.17),transparent 50%),linear-gradient(155deg,#241b31,#17111f);border:1px solid rgba(183,145,235,.35);border-radius:23px;box-shadow:0 26px 90px #000b,0 0 36px rgba(132,81,197,.14);animation:kgModalRise .18s ease-out}
+.kg-dialog-mark{display:grid;place-items:center;width:38px;height:38px;margin-bottom:14px;border-radius:13px;color:white;font-weight:900;background:linear-gradient(145deg,#bd91ff,#7541d7);box-shadow:0 5px 18px #7541d744}
+.kg-dialog-title{margin:0 0 10px;color:#fff;font-size:19px;font-weight:800;letter-spacing:-.4px}
+.kg-dialog-message{margin:0;color:#c9bdd7;font-size:14px;line-height:1.6;white-space:pre-wrap}
+.kg-dialog-card input{width:100%;min-height:44px;margin-top:17px;padding:11px 13px;color:#fff;background:#100c17;border:1px solid #59416f;border-radius:12px;outline:none}
+.kg-dialog-card input:focus{border-color:#a779ff;box-shadow:0 0 0 3px #a779ff26}
+.kg-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:23px}
+.kg-dialog-actions button{min-height:42px;padding:10px 17px;border:1px solid #57416d;border-radius:12px;color:#d9cbe8;background:#30243e;font-size:13px;font-weight:700}
+.kg-dialog-actions .kg-dialog-yes{color:#fff;background:linear-gradient(120deg,#a779ff,#7543d5);border-color:#b997f0;box-shadow:0 6px 18px #7543d544}
+.kg-dialog-actions button:active{transform:scale(.97)}
+@media(max-width:600px){.kg-dialog{padding:15px}.kg-dialog-card{padding:21px 18px;border-radius:21px}.kg-dialog-title{font-size:18px}.kg-dialog-actions button{flex:1}}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
@@ -520,7 +535,7 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
  <button data-kg-route="notifications"><span>🔔</span><small>Уведомления</small></button>
  <button data-kg-route="services"><span>✦</span><small>Ещё</small></button>
 </nav></div>
-<div id="modal" class="modal hidden"><div class="modalbox"><button id="close">✕</button><h2 id="modtitle">KolorGram</h2><div id="modbody"></div></div></div><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<div id="kg-dialog" class="kg-dialog hidden" role="dialog" aria-modal="true" aria-labelledby="kg-dialog-title"><div class="kg-dialog-card"><div class="kg-dialog-mark">K</div><h2 class="kg-dialog-title" id="kg-dialog-title">KolorGram</h2><p class="kg-dialog-message"></p><input class="hidden" type="text" autocomplete="off"><div class="kg-dialog-actions"><button type="button" class="kg-dialog-no">Отмена</button><button type="button" class="kg-dialog-yes">Подтвердить</button></div></div></div><div id="modal" class="modal hidden"><div class="modalbox"><button id="close">✕</button><h2 id="modtitle">KolorGram</h2><div id="modbody"></div></div></div><div id="toast"></div><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 window.kgSwitchAuthMode=function(next){
  const registering=next==="register";
@@ -619,6 +634,39 @@ const save = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } c
 const load = () => { try { const raw=localStorage.getItem(DB_KEY); if(raw) db={...db,...JSON.parse(raw)}; db.audit=db.audit||[]; db.maintenance=!!db.maintenance; } catch(e) { console.warn(e); } };
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>e.classList.remove("show"),2800)}
 function modal(title, html){$("#modtitle").textContent=title;$("#modbody").innerHTML=html;$("#modal").classList.remove("hidden")}
+
+/* KolorGram native replacement dialogs */
+let kgDialogResolver=null;
+function kgDialogClose(value){
+ const root=document.getElementById("kg-dialog");if(!root)return;
+ root.classList.add("hidden");document.body.classList.remove("kg-dialog-open");
+ const resolve=kgDialogResolver;kgDialogResolver=null;if(resolve)resolve(value);
+}
+function kgConfirm(message,title="Подтвердите действие",yesText="Подтвердить",noText="Отмена"){
+ return new Promise(resolve=>{
+  if(kgDialogResolver)kgDialogClose(false);
+  const root=document.getElementById("kg-dialog"),heading=root.querySelector(".kg-dialog-title"),body=root.querySelector(".kg-dialog-message"),input=root.querySelector("input"),yes=root.querySelector(".kg-dialog-yes"),no=root.querySelector(".kg-dialog-no");
+  root.dataset.mode="confirm";heading.textContent=title;body.textContent=message;input.classList.add("hidden");input.value="";
+  yes.textContent=yesText;no.textContent=noText;root.classList.remove("hidden");document.body.classList.add("kg-dialog-open");
+  kgDialogResolver=resolve;yes.onclick=()=>kgDialogClose(true);no.onclick=()=>kgDialogClose(false);
+  root.onclick=e=>{if(e.target===root)kgDialogClose(false)};
+  root.onkeydown=e=>{if(e.key==="Escape")kgDialogClose(false);if(e.key==="Enter"&&e.target!==no)kgDialogClose(true)};
+  yes.focus();
+ });
+}
+function kgPrompt(message,title="Введите значение",placeholder="",initialValue=""){
+ return new Promise(resolve=>{
+  if(kgDialogResolver)kgDialogClose(false);
+  const root=document.getElementById("kg-dialog"),heading=root.querySelector(".kg-dialog-title"),body=root.querySelector(".kg-dialog-message"),input=root.querySelector("input"),yes=root.querySelector(".kg-dialog-yes"),no=root.querySelector(".kg-dialog-no");
+  root.dataset.mode="prompt";heading.textContent=title;body.textContent=message;input.placeholder=placeholder;input.value=initialValue;input.classList.remove("hidden");
+  yes.textContent="Готово";no.textContent="Отмена";root.classList.remove("hidden");document.body.classList.add("kg-dialog-open");
+  kgDialogResolver=resolve;yes.onclick=()=>kgDialogClose(input.value);no.onclick=()=>kgDialogClose(null);
+  root.onclick=e=>{if(e.target===root)kgDialogClose(null)};
+  root.onkeydown=e=>{if(e.key==="Escape")kgDialogClose(null);if(e.key==="Enter")kgDialogClose(input.value)};
+  input.focus();
+ });
+}
+
 
 let notificationChannel=null,notificationRows=[];
 async function loadNotifications(){
@@ -1311,7 +1359,7 @@ function drawMsg(m){
  const imageFile=m.message_type==="image"||/\.(?:png|jpe?g|gif|webp|avif|bmp)$/i.test(m.fileName||"");
  const attachment=m.fileHref?(m.message_type==="voice"?`<div class="voice-attachment"><span>🎙</span><div><b>Голосовое сообщение</b><audio controls preload="metadata" src="${esc(m.fileHref)}"></audio></div><a href="${esc(m.fileHref)}" download="${esc(m.fileName||"voice.webm")}" title="Скачать">↓</a></div>`:imageFile?`<div class="photo-attachment"><button type="button" class="photo-preview" aria-label="Открыть фото в KolorGram"><img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" loading="lazy"></button><a class="attachment-download" href="${esc(m.fileHref)}" download="${esc(m.fileName||"photo")}">↓ Скачать фото</a></div>`:`<a href="${esc(m.fileHref)}" target="_blank" rel="noopener" download="${esc(m.fileName||"file")}">📎 ${esc(m.fileName||"Скачать файл")}</a>`):"";
  d.innerHTML=m.message_type==="deleted"?`<span style="color:#a99bb5;font-style:italic">Сообщение удалено</span><small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</small>`:`${!own?`<b>${isBotMessage?"Kolor Bot":(userById(m.sender_id)?.systemKey==="support"?"KolorGram Поддержка":userById(m.sender_id)?.displayName||"Пользователь")}</b><br>`:""}${m.body&&m.message_type!=="voice"?`<span>${esc(m.body)}</span>`:""}${attachment?`<div class="message-attachment">${attachment}</div>`:""}<small>${new Date(m.created_at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}${own&&m.remote?` <span class="msg-read ${m.readByOther?"seen":""}" title="${m.readByOther?"Прочитано":"Отправлено"}">${m.readByOther?"✓✓":"✓"}</span>`:""}</small><div class="tools">${["👍","❤️","😂","🔥","💜"].map(x=>`<button data-react="${x}">${x}${m.reactions?.[x]?" "+m.reactions[x].length:""}</button>`).join("")}${own&&m.remote&&!isBotMessage?`<button data-delete-message="${esc(m.id)}" title="Удалить сообщение">🗑</button>`:""}</div>`;
- el.append(d);const deleteButton=d.querySelector("[data-delete-message]");if(deleteButton)deleteButton.onclick=async()=>{if(!confirm("Удалить своё сообщение? Вместо него появится отметка «Сообщение удалено»."))return;deleteButton.disabled=true;const {error}=await supabaseClient.from("messages").update({content:"",message_type:"deleted",file_url:null,file_name:null}).eq("id",m.id).eq("sender_id",me.supabaseId);if(error){deleteButton.disabled=false;toast("Не удалось удалить сообщение: "+error.message);return}m.body="";m.fileHref=null;m.file_url=null;m.fileName=null;m.message_type="deleted";m.reactions={};const node=$("#messages").querySelector(`[data-id="${m.id}"]`);if(node){node.remove();drawMsg(m)}toast("Сообщение удалено")};const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=async()=>{
+ el.append(d);const deleteButton=d.querySelector("[data-delete-message]");if(deleteButton)deleteButton.onclick=async()=>{if(!await kgConfirm("Удалить своё сообщение? Вместо него появится отметка «Сообщение удалено».","Удалить сообщение"))return;deleteButton.disabled=true;const {error}=await supabaseClient.from("messages").update({content:"",message_type:"deleted",file_url:null,file_name:null}).eq("id",m.id).eq("sender_id",me.supabaseId);if(error){deleteButton.disabled=false;toast("Не удалось удалить сообщение: "+error.message);return}m.body="";m.fileHref=null;m.file_url=null;m.fileName=null;m.message_type="deleted";m.reactions={};const node=$("#messages").querySelector(`[data-id="${m.id}"]`);if(node){node.remove();drawMsg(m)}toast("Сообщение удалено")};const photoPreview=d.querySelector(".photo-preview");if(photoPreview)photoPreview.onclick=()=>modal("Фото",`<img src="${esc(m.fileHref)}" alt="${esc(m.fileName||"Фото")}" style="display:block;max-width:100%;max-height:70dvh;object-fit:contain;margin:auto;border-radius:12px">`);d.querySelectorAll("[data-react]").forEach(b=>b.onclick=async()=>{
    const emoji=b.dataset.react;
    if(m.remote&&m.id&&me?.supabaseId){
     const already=(m.reactions?.[emoji]||[]).includes(me.supabaseId);
@@ -1473,7 +1521,7 @@ $("#modbody").addEventListener("click",async e=>{
   })();
  }
  if(e.target.dataset.wallDelete){
-  if(!confirm("Удалить эту публикацию?"))return;
+  if(!await kgConfirm("Удалить эту публикацию?","Удалить публикацию"))return;
   supabaseClient.from("kg_wall_posts").delete().eq("id",e.target.dataset.wallDelete).eq("author_id",me.supabaseId).then(async({error})=>{
    if(error)return toast("Не удалось удалить публикацию: "+error.message);
    toast("Публикация удалена");await kgRenderRoute("profile");
@@ -1525,7 +1573,7 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="support-chat-close"){
    if(!isStaff())return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
-   if(!ticketId||!confirm("Закрыть это обращение? Пользователь больше не сможет отправлять в него сообщения."))return;
+   if(!ticketId||!await kgConfirm("Пользователь больше не сможет отправлять в него сообщения.","Закрыть обращение"))return;
    e.target.disabled=true;e.target.textContent="Закрываем…";
    const {error}=await supabaseClient.rpc("kg_close_support_ticket",{p_ticket_id:ticketId});
    if(error){toast("Не удалось закрыть обращение: "+error.message);e.target.disabled=false;e.target.textContent="✓ Закрыть обращение";return}
@@ -1537,7 +1585,7 @@ $("#modbody").addEventListener("click",async e=>{
  if(e.target.id==="support-close-ticket"){
    if(!isStaff()&&e.target.dataset.ticketOwner!==me.supabaseId)return toast("Недостаточно прав");
    const ticketId=e.target.dataset.ticketId;
-   if(!confirm("Закрыть это обращение?"))return;
+   if(!await kgConfirm("Закрыть это обращение?","Закрыть обращение"))return;
    e.target.disabled=true;
    const {error}=await supabaseClient.rpc("kg_close_support_ticket",{p_ticket_id:ticketId});
    if(error){toast("Не удалось закрыть обращение: "+error.message);e.target.disabled=false;return}
@@ -1606,20 +1654,20 @@ $("#modbody").addEventListener("click",async e=>{
  }
  if(e.target.id==="importbackup")$("#backupfile").click();
 
- if(e.target.id==="makegroup"){const t=prompt("Название группы");if(!t)return;createRemoteChat("group",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать группу: "+err.message))}
- if(e.target.id==="makechannel"){const t=prompt("Название канала");if(!t)return;createRemoteChat("channel",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать канал: "+err.message))}
- if(e.target.id==="newdirect"){const q=prompt("Введите логин пользователя KolorGram");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.supabaseId&&x.supabaseId!==me.supabaseId);if(!peer){toast("Пользователь не найден. Попробуйте обновить список пользователей.");return}const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(peer.supabaseId));$("#modal").classList.add("hidden");if(existing){refreshChats();openChat(existing.id)}else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast("Не удалось создать чат: "+err.message))}
+ if(e.target.id==="makegroup"){const t=await kgPrompt("Название группы","Создать группу","Название группы");if(!t)return;createRemoteChat("group",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать группу: "+err.message))}
+ if(e.target.id==="makechannel"){const t=await kgPrompt("Название канала","Создать канал","Название канала");if(!t)return;createRemoteChat("channel",t,[]).then(()=>$("#modal").classList.add("hidden")).catch(err=>toast("Не удалось создать канал: "+err.message))}
+ if(e.target.id==="newdirect"){const q=await kgPrompt("Введите логин пользователя KolorGram","Новый чат","Логин пользователя");if(!q)return;const peer=db.users.find(x=>x.username===q.trim().toLowerCase()&&x.supabaseId&&x.supabaseId!==me.supabaseId);if(!peer){toast("Пользователь не найден. Попробуйте обновить список пользователей.");return}const existing=db.chats.find(c=>c.type==="direct"&&c.members.includes(me.supabaseId)&&c.members.includes(peer.supabaseId));$("#modal").classList.add("hidden");if(existing){refreshChats();openChat(existing.id)}else createRemoteChat("direct","",[peer.supabaseId]).catch(err=>toast("Не удалось создать чат: "+err.message))}
  if(e.target.id==="discover"){const box=$("#modbody");box.innerHTML="<p>Загружаем публичные каналы…</p>";supabaseClient.from("chats").select("id,title,created_by").eq("type","channel").eq("is_public",true).order("created_at",{ascending:false}).then(async({data,error})=>{if(error){toast("Не удалось найти каналы: "+error.message);return}const {data:members}=await supabaseClient.from("chat_members").select("chat_id").eq("user_id",me.supabaseId).in("chat_id",(data||[]).map(c=>c.id).length?(data||[]).map(c=>c.id):["00000000-0000-0000-0000-000000000000"]);const joined=new Set((members||[]).map(x=>String(x.chat_id)));box.innerHTML=(data||[]).map(c=>`<div class="admin-row"><b>${esc(c.title)}</b><br>${joined.has(String(c.id))?"<span>Вы подписаны</span>":`<button data-join="${esc(c.id)}">Подписаться</button>`}</div>`).join("")||"Публичных каналов пока нет."})}
  if(e.target.dataset.join){const chatId=e.target.dataset.join;const {error}=await supabaseClient.from("chat_members").insert({chat_id:chatId,user_id:me.supabaseId,member_role:"member"});if(error){if(error.code==="23505"){toast("Вы уже подписаны на этот канал")}else toast("Не удалось подписаться: "+error.message);return}await loadRemoteChats();openChat(chatId);toast("Вы подписались на канал")}
  if(e.target.id==="group-manage"||e.target.id==="group-members-refresh"||e.target.id==="group-members-retry"){if(active?.type==="group")openGroupMembers()}
  if(e.target.dataset.groupAdmin){const target=e.target.dataset.groupAdmin,make=e.target.dataset.makeAdmin==="true";groupModerationAction("kg_group_set_admin",{p_chat_id:active.id,p_user_id:target,p_make_admin:make},make?"Администратор назначен":"Права администратора сняты")}
- if(e.target.dataset.groupKick){const target=e.target.dataset.groupKick;if(confirm("Исключить этого участника из группы?"))groupModerationAction("kg_group_kick",{p_chat_id:active.id,p_user_id:target},"Участник исключён")}
+ if(e.target.dataset.groupKick){const target=e.target.dataset.groupKick;if(await kgConfirm("Исключить этого участника из группы?","Исключить участника"))groupModerationAction("kg_group_kick",{p_chat_id:active.id,p_user_id:target},"Участник исключён")}
  if(e.target.dataset.groupMute){const target=e.target.dataset.groupMute,wasMuted=e.target.dataset.muted==="true";groupModerationAction("kg_group_mute",{p_chat_id:active.id,p_user_id:target,p_minutes:wasMuted?0:60},wasMuted?"Мут снят":"Выдан мут на 1 час")}
  if(e.target.dataset.groupInvite){const target=e.target.dataset.groupInvite;groupModerationAction("kg_group_invite",{p_chat_id:active.id,p_user_id:target},"Пользователь приглашён в группу")}
- if(e.target.id==="channel-delete"&&active){const c=active;if(c.type!=="channel"||!(hasRole("creator","deputy")||String(c.created_by)===String(me.supabaseId)))return toast("Недостаточно прав");if(!confirm("Удалить канал для всех участников?"))return;e.target.disabled=true;const {error}=await supabaseClient.from("chats").delete().eq("id",c.id);if(error){e.target.disabled=false;return toast("Не удалось удалить канал: "+error.message)}active=null;$("#modal").classList.add("hidden");await loadRemoteChats();$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat");toast("Канал удалён");return}
+ if(e.target.id==="channel-delete"&&active){const c=active;if(c.type!=="channel"||!(hasRole("creator","deputy")||String(c.created_by)===String(me.supabaseId)))return toast("Недостаточно прав");if(!await kgConfirm("Удалить канал для всех участников?","Удалить канал"))return;e.target.disabled=true;const {error}=await supabaseClient.from("chats").delete().eq("id",c.id);if(error){e.target.disabled=false;return toast("Не удалось удалить канал: "+error.message)}active=null;$("#modal").classList.add("hidden");await loadRemoteChats();$("#chatview").classList.add("hidden");$("#welcome").classList.remove("hidden");$("#app").classList.remove("openchat");toast("Канал удалён");return}
  if(e.target.id==="chat-delete"&&active){
    const c=active,chatId=c.id,kind=c.type==="group"?"группу":c.type==="channel"?"канал":"чат";
-   if(!confirm("Удалить "+kind+" из вашего списка? Для остальных участников он останется доступен."))return;
+   if(!await kgConfirm("Для остальных участников он останется доступен.","Удалить "+kind))return;
    e.target.disabled=true;e.target.textContent="Удаляем…";
    try{
     if(c.supportChat){saveChatPrefs(c,{hidden:true})}
@@ -1700,7 +1748,7 @@ async function openGiftShop(){
  modal("Магазин подарков",'<p>Покупай подарки за коины. Они попадут в «Мои подарки» и не отправятся автоматически.</p><div style="display:flex;flex-direction:column;gap:8px">'+(cards||'<p class="empty">В магазине пока нет подарков.</p>')+'</div>');
 }
 async function buyGift(giftId){
- if(!confirm("Купить этот подарок за коины и добавить в инвентарь?"))return;
+ if(!await kgConfirm("Купить этот подарок за коины и добавить в инвентарь?","Купить подарок"))return;
  const {data,error}=await supabaseClient.rpc("kg_buy_gift",{p_gift_id:giftId});
  if(error)return toast("Не удалось купить подарок: "+error.message);
  toast("Подарок добавлен в «Мои подарки». Остаток: "+Number(data?.balance??0).toLocaleString("ru-RU")+" 🪙");
@@ -1719,9 +1767,9 @@ async function openGiftInventory(recipientId){
  modal("Мои подарки",'<p>Выбери купленный подарок, который хочешь отправить этому пользователю.</p><h3>Подарки KolorGram</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Нет подарков из каталога профиля.</p>')+'</div><h3>Купленные товары магазина</h3><div style="display:flex;flex-direction:column;gap:8px">'+(shopCards||'<p class="empty">Нет купленных товаров.</p>')+'</div>');
 }
 async function sendOwnedShopProduct(productId){
- const message=prompt("Подпись к подарку (необязательно):","")||"";
+ const message=await kgPrompt("Подпись к подарку (необязательно):","Подпись к подарку","Напишите подпись…", "")||"";
  if(message.length>180)return toast("Подпись слишком длинная");
- const isPrivate=confirm("Сделать подарок приватным? ОК — приватный, Отмена — публичный.");
+ const isPrivate=await kgConfirm("Сделать подарок приватным? Отмена — публичный.","Приватность подарка","Приватный","Публичный");
  const {data,error}=await supabaseClient.rpc("kg_send_owned_shop_product",{p_recipient_id:giftRecipientId,p_product_id:productId,p_message:message,p_is_private:isPrivate});
  if(error)return toast("Не удалось отправить купленный подарок: "+error.message);
  toast("Подарок отправлен: "+(data?.gift_name||"готово"));
@@ -1729,9 +1777,9 @@ async function sendOwnedShopProduct(productId){
  $("#modal").classList.add("hidden");
 }
 async function sendOwnedGift(giftId){
- const message=prompt("Подпись к подарку (необязательно):","")||"";
+ const message=await kgPrompt("Подпись к подарку (необязательно):","Подпись к подарку","Напишите подпись…", "")||"";
  if(message.length>180)return toast("Подпись слишком длинная");
- const isPrivate=confirm("Сделать подарок приватным? ОК — приватный, Отмена — публичный.");
+ const isPrivate=await kgConfirm("Сделать подарок приватным? Отмена — публичный.","Приватность подарка","Приватный","Публичный");
  const {data,error}=await supabaseClient.rpc("kg_send_owned_gift",{p_recipient_id:giftRecipientId,p_gift_id:giftId,p_message:message,p_is_private:isPrivate});
  if(error)return toast("Не удалось отправить подарок: "+error.message);
  toast("Подарок отправлен: "+(data?.gift_name||"готово"));
@@ -1747,9 +1795,9 @@ async function openGiftCatalog(recipientId){
  modal("Подарки KolorGram",`<p>Выбери подарок для пользователя.</p><div style="display:flex;flex-direction:column;gap:8px">${cards||'<p class="empty">Подарков пока нет.</p>'}</div>`);
 }
 async function sendSelectedGift(giftId){
- const message=prompt("Подпись к подарку (необязательно):","")||"";
+ const message=await kgPrompt("Подпись к подарку (необязательно):","Подпись к подарку","Напишите подпись…", "")||"";
  if(message.length>180)return toast("Подпись слишком длинная");
- const isPrivate=confirm("Сделать подарок приватным? ОК — приватный, Отмена — публичный.");
+ const isPrivate=await kgConfirm("Сделать подарок приватным? Отмена — публичный.","Приватность подарка","Приватный","Публичный");
  const {data,error}=await supabaseClient.rpc("kg_send_gift",{p_recipient_id:giftRecipientId,p_gift_id:giftId,p_message:message,p_is_private:isPrivate});
  if(error)return toast("Не удалось отправить подарок: "+error.message);
  toast("Подарок отправлен: "+(data?.gift_name||"готово"));$("#modal").classList.add("hidden");
@@ -1900,7 +1948,7 @@ async function updateShopProduct(){
 }
 async function deleteShopProduct(id){
  if(!hasRole("creator"))return toast("Только создатель может управлять товарами");
- if(!confirm("Удалить товар из каталога?"))return;
+ if(!await kgConfirm("Удалить товар из каталога?","Удалить товар"))return;
  const {error}=await supabaseClient.from("kg_shop_products").update({is_active:false,updated_at:new Date().toISOString()}).eq("id",id);
  if(error)return toast("Не удалось скрыть товар: "+error.message);
  toast("Товар убран из магазина");await openShopManagement();
@@ -1982,7 +2030,7 @@ document.addEventListener("click",async e=>{
  if(t.id==="kg-community-create-open")modal("Создать сообщество",'<input id="kg-community-name" maxlength="60" placeholder="Название"><input id="kg-community-slug" maxlength="40" placeholder="Адрес: latin-letters"><textarea id="kg-community-description" maxlength="500" placeholder="Описание"></textarea><label>Тип</label><select id="kg-community-kind"><option value="group">Группа</option><option value="public">Публичная страница</option></select><label>Доступ</label><select id="kg-community-private"><option value="public">Открытое</option><option value="private">Закрытое</option></select><button id="kg-community-create">Создать</button>');
  if(t.id==="kg-community-create")await kgCreateCommunity();
  if(t.dataset.kgCommunityOpen)await kgOpenCommunity(t.dataset.kgCommunityOpen);
- if(t.dataset.kgCommunityDelete){const id=t.dataset.kgCommunityDelete;const {data:membership,error:membershipError}=await supabaseClient.from("kg_community_members").select("role").eq("community_id",id).eq("user_id",me.supabaseId).maybeSingle();if(membershipError)return toast("Не удалось проверить права: "+membershipError.message);if(!(membership?.role==="owner"||hasRole("creator","deputy")))return toast("Удалять это сообщество нельзя");if(!confirm("Удалить сообщество полностью?"))return;const {data:deleted,error}=await supabaseClient.from("kg_communities").delete().eq("id",id).select("id").maybeSingle();if(error)return toast("Не удалось удалить сообщество: "+error.message);if(!deleted?.id)return toast("Сообщество не удалено: Supabase не разрешил удаление. Нужно проверить RLS-политику DELETE для kg_communities.");const {data:stillThere,error:checkError}=await supabaseClient.from("kg_communities").select("id").eq("id",id).maybeSingle();if(checkError)return toast("Удаление отправлено, но не удалось проверить результат: "+checkError.message);if(stillThere?.id)return toast("Сообщество осталось в базе. Проверьте RLS-политику DELETE для kg_communities.");toast("Сообщество удалено");await kgCommunities()}
+ if(t.dataset.kgCommunityDelete){const id=t.dataset.kgCommunityDelete;const {data:membership,error:membershipError}=await supabaseClient.from("kg_community_members").select("role").eq("community_id",id).eq("user_id",me.supabaseId).maybeSingle();if(membershipError)return toast("Не удалось проверить права: "+membershipError.message);if(!(membership?.role==="owner"||hasRole("creator","deputy")))return toast("Удалять это сообщество нельзя");if(!await kgConfirm("Удалить сообщество полностью?","Удалить сообщество"))return;const {data:deleted,error}=await supabaseClient.from("kg_communities").delete().eq("id",id).select("id").maybeSingle();if(error)return toast("Не удалось удалить сообщество: "+error.message);if(!deleted?.id)return toast("Сообщество не удалено: Supabase не разрешил удаление. Нужно проверить RLS-политику DELETE для kg_communities.");const {data:stillThere,error:checkError}=await supabaseClient.from("kg_communities").select("id").eq("id",id).maybeSingle();if(checkError)return toast("Удаление отправлено, но не удалось проверить результат: "+checkError.message);if(stillThere?.id)return toast("Сообщество осталось в базе. Проверьте RLS-политику DELETE для kg_communities.");toast("Сообщество удалено");await kgCommunities()}
  if(t.dataset.kgCommunityJoin)await kgJoinCommunity(t.dataset.kgCommunityJoin);
  if(t.dataset.kgList)await kgCommunities();
  if(t.dataset.kgLeave){const {error}=await supabaseClient.from("kg_community_members").delete().eq("community_id",t.dataset.kgLeave).eq("user_id",me.supabaseId);if(error)return toast(error.message);toast("Вы вышли из сообщества");await kgCommunities()}
