@@ -586,6 +586,7 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
 @media(max-width:600px){#modal:has(.kg-community-vk) .modalbox{border-radius:16px 16px 0 0;max-height:calc(100dvh - 8px)}.kg-cvk-cover{height:155px}.kg-cvk-main{padding:0 15px 15px}.kg-cvk-avatar{width:88px;height:88px;border-radius:22px}.kg-cvk-title{font-size:20px}.kg-cvk-tabs{padding-left:15px}.kg-cvk-content{padding:12px}}
 
 .kg-cvk-info label{display:block;margin:13px 0 6px;color:#c9b9d8;font-size:13px;font-weight:650}.kg-cvk-info input:not([type=file]),.kg-cvk-info textarea{display:block;width:100%;box-sizing:border-box;background:#17131d;color:#fff;border:1px solid #51405f;border-radius:11px;padding:12px;font:inherit;margin:6px 0}.kg-cvk-info input[type=file]{display:block;width:100%;box-sizing:border-box;margin:8px 0;color:#ddd2e8;font-size:12px}.kg-cvk-info small{display:block;color:#a99bb7;font-size:11px;margin:4px 0 10px}.kg-cvk-info #kg-cvk-save-settings{margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1px solid #a77be4;background:#8b58d4;color:white;font-weight:700}
+.kg-share-link{display:inline-flex!important;width:auto!important;margin-top:7px;padding:7px 10px!important;border-radius:9px!important;background:#342543!important;border:1px solid #58416d!important;color:#e9dcf7!important;font-size:12px!important}
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
 <div id="auth" class="auth"><form id="authform" class="authbox" novalidate><div class="brand"><i>K</i><div><b>KolorGram</b><small>VERSION 3.1 · SUPABASE</small></div></div><div class="tabs"><button type="button" data-mode="login" class="active" onclick="window.kgSwitchAuthMode('login')">Войти</button><button type="button" data-mode="register" onclick="window.kgSwitchAuthMode('register')">Регистрация</button></div><input id="displayName" name="displayName" class="hidden" placeholder="Ваше имя" maxlength="40"><input id="email" name="email" type="email" placeholder="Электронная почта" required autocomplete="email"><input name="username" class="hidden" placeholder="Уникальный логин" minlength="3" maxlength="24" autocomplete="username"><input name="password" type="password" placeholder="Пароль" required autocomplete="current-password"><button class="primary" type="submit" onclick="document.getElementById('autherr').textContent='Кнопка нажата. Проверяем авторизацию…'">Продолжить</button><p id="autherr" role="status" aria-live="polite">Нажмите «Продолжить», чтобы начать вход.</p><p style="font-size:10px;color:#a99bb8;line-height:1.5">Авторизация через Supabase. При регистрации может потребоваться подтверждение электронной почты.</p></form></div>
@@ -1065,7 +1066,7 @@ async function start(){
  $("#auth").classList.add("hidden");$("#app").classList.remove("hidden");
  document.documentElement.dataset.theme=me.theme||"violet";
  $("#myname").textContent=me.displayName+(me.verified?" ✓":"");$("#myusername").textContent="@"+me.username+" · "+roleLabel(me);$("#staffpanel").classList.toggle("hidden",!isStaff());renderMyAvatar();subscribeNotifications().catch(console.warn);
- refreshChats();loadStories();kgRenderRoute();
+ refreshChats();loadStories();kgRenderRoute();kgHandlePrettyLink().catch(err=>{console.warn('Pretty link:',err);toast('Не удалось открыть ссылку: '+(err.message||String(err))) });
  if(window.kgStartupError){toast("Вы вошли в аккаунт, но данные пока не загрузились. Проверьте интернет и обновите страницу.");window.kgStartupError=null;}
 }
 function renderMyAvatar(){
@@ -1939,6 +1940,33 @@ async function sendSelectedGift(giftId){
  if(error)return toast("Не удалось отправить подарок: "+error.message);
  toast("Подарок отправлен: "+(data?.gift_name||"готово"));$("#modal").classList.add("hidden");
 }
+
+function kgPublicBase(){return location.origin}
+function kgProfileUrl(username){return kgPublicBase()+"/@"+encodeURIComponent(String(username||"").replace(/^@/,""))}
+function kgCommunityUrl(id){return kgPublicBase()+"/community/"+encodeURIComponent(id)}
+function kgChatInviteUrl(id){return kgPublicBase()+"/invite/chat/"+encodeURIComponent(id)}
+async function kgCopyLink(url){try{await navigator.clipboard.writeText(url);toast("Ссылка скопирована")}catch(err){const t=document.createElement("textarea");t.value=url;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();toast(ok?"Ссылка скопирована":"Не удалось скопировать ссылку")}}
+async function kgHandlePrettyLink(){
+ const path=decodeURIComponent(location.pathname||"/");
+ if(path.startsWith("/@")){
+  const username=path.slice(2).replace(/\/$/,"");
+  if(username){const {data,error}=await supabaseClient.from("profiles").select("id").ilike("username",username).maybeSingle();if(error)throw error;if(data?.id){await openProfile(data.id);return true}toast("Пользователь не найден");return true}
+ }
+ const cm=path.match(/^\/community\/([0-9a-f-]{20,})\/?$/i);
+ if(cm){await kgOpenCommunity(cm[1]);return true}
+ const ch=path.match(/^\/invite\/chat\/([0-9a-f-]{20,})\/?$/i);
+ if(ch){
+  const id=ch[1],{data:chat,error}=await supabaseClient.from("chats").select("id,title,type,is_public").eq("id",id).maybeSingle();
+  if(error)throw error;if(!chat){toast("Чат не найден");return true}
+  const {data:member,error:meErr}=await supabaseClient.from("chat_members").select("chat_id").eq("chat_id",id).eq("user_id",me.supabaseId).maybeSingle();
+  if(meErr)throw meErr;
+  if(!member)modal("Приглашение в чат",'<p>Вас пригласили в чат «'+esc(chat.title||"KolorGram")+'».</p><button id="kg-accept-chat-invite" data-chat-id="'+esc(id)+'" class="primary">Присоединиться</button>');
+  else{kgNavigate("messages");openChat(id)}
+  return true
+ }
+ return false
+}
+
 async function openProfile(targetId=me?.supabaseId){
  if(!targetId)return toast("Профиль не найден");
  modal("Профиль KolorGram",'<div id="wall-profile" class="empty">Загружаем профиль…</div>');
@@ -1967,7 +1995,7 @@ async function openProfile(targetId=me?.supabaseId){
   $("#modbody").innerHTML='<div id="wall-profile">'+
    '<div class="wall-cover" style="'+(cover?'background-image:url(&quot;'+esc(cover)+'&quot;)':'')+'"></div>'+
    '<div class="wall-head"><div class="wall-avatar" style="color:white;background-color:'+accent+'">'+(avatar?'<img src="'+esc(avatar)+'" style="display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;border-radius:18px" alt="Аватар">':esc((p.display_name||p.username||"?")[0].toUpperCase()))+'</div>'+
-   '<div class="wall-head-info"><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><small>@'+esc(p.username)+'</small></div></div>'+
+   '<div class="wall-head-info"><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><small>@'+esc(p.username)+'</small><button type="button" class="kg-share-link" data-kg-copy-link="profile" data-username="'+esc(p.username)+'">🔗 Скопировать ссылку</button></div></div>'+
    (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
    '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
    (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button><button id="wall-send-gift" data-wall-user="'+esc(targetId)+'">🎁 Отправить подарок</button>':'<div class="wall-editor"><button id="wall-gift-shop">🛍 Магазин подарков</button><h3>🎒 Мои подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(inventoryCards||'<p class="empty">Инвентарь пока пуст.</p>')+'</div><h3>🛍 Купленные товары</h3><div style="display:flex;flex-direction:column;gap:8px">'+(shopInventoryCards||'<p class="empty">Купленных товаров пока нет.</p>')+'</div></div>')+'<h3>🎁 Подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Подарков пока нет.</p>')+'</div>'+
@@ -2014,7 +2042,7 @@ async function groupModerationAction(fn,args,success){
  if(error){toast("Не удалось выполнить действие: "+error.message);return}
  toast(success);await loadRemoteChats();if(active)await openGroupMembers();
 }
-$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null,supportClose=!!(active.supportChat&&active.supportTicket&&isStaff()&&String(active.supportTicket.status||"open").toLowerCase()!=="closed");modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(supportClose?'<button id="support-chat-close" data-ticket-id="'+esc(active.supportTicket.id)+'" style="width:100%;margin:5px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">✓ Закрыть обращение</button>':"")+(active.type==="channel"&&(hasRole("creator","deputy")||String(active.created_by)===String(me.supabaseId))?'<button id="channel-delete" style="width:100%;margin:7px 0;color:#ffb4c0">🗑 Удалить канал</button>':"")+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-delete" style="width:100%;margin:7px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">🗑 Удалить чат</button><button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
+$("#pin").onclick=()=>{if(!active)return;const type=active.type==="direct"?"Личный чат":active.type==="group"?"Группа":"Канал",prefs=getChatPrefs(active),peer=active.type==="direct"?directChatPeer(active):null,supportClose=!!(active.supportChat&&active.supportTicket&&isStaff()&&String(active.supportTicket.status||"open").toLowerCase()!=="closed");modal("Настройки "+type.toLowerCase(),'<div class="admin-row"><b>'+esc(chatTitle(active))+'</b><p style="color:#b9abc8;margin:7px 0 0">'+type+' · Участников: '+(active.members?.length||1)+'</p></div>'+(supportClose?'<button id="support-chat-close" data-ticket-id="'+esc(active.supportTicket.id)+'" style="width:100%;margin:5px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">✓ Закрыть обращение</button>':"")+(active.type==="channel"&&(hasRole("creator","deputy")||String(active.created_by)===String(me.supabaseId))?'<button id="channel-delete" style="width:100%;margin:7px 0;color:#ffb4c0">🗑 Удалить канал</button>':"")+(active.type==="group"?'<button id="group-manage">👥 Участники, администраторы и приглашения</button>':"")+'<button id="kg-chat-copy-invite" data-chat-id="'+esc(active.id)+'">🔗 Скопировать ссылку-приглашение</button><button id="chat-toggle-pin">'+(prefs.pinned?"📌 Открепить чат":"📌 Закрепить чат")+'</button><button id="chat-toggle-mute">'+(prefs.muted?"🔔 Включить уведомления":"🔕 Отключить уведомления")+'</button>'+(peer?'<button id="chat-user-profile">👤 Профиль пользователя</button>':"")+'<button id="chat-delete" style="width:100%;margin:7px 0;border:1px solid rgba(255,130,150,.3);background:rgba(220,80,110,.12);color:#ffb4c0">🗑 Удалить чат</button><button id="chat-info">ℹ Информация о чате</button><button id="chat-refresh">↻ Обновить чат</button>')};
 document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>panels(b.dataset.panel));
 let kolorAIHistory=[];
 async function askKolorAI(){
@@ -2353,6 +2381,15 @@ document.addEventListener("input",e=>{
 document.addEventListener("click",async e=>{
  const b=e.target.closest("button");if(!b)return;
  try{
+  if(b.dataset.kgCopyLink==="profile"){await kgCopyLink(kgProfileUrl(b.dataset.username));return}
+  if(b.dataset.kgCopyLink==="community"){await kgCopyLink(kgCommunityUrl(b.dataset.communityId));return}
+  if(b.id==="kg-chat-copy-invite"){await kgCopyLink(kgChatInviteUrl(b.dataset.chatId));return}
+  if(b.id==="kg-accept-chat-invite"){
+   const id=b.dataset.chatId;b.disabled=true;
+   const {error}=await supabaseClient.from("chat_members").insert({chat_id:id,user_id:me.supabaseId,member_role:"member"});
+   if(error&&error.code!=="23505"){b.disabled=false;return toast("Не удалось вступить: "+error.message)}
+   $("#modal").classList.add("hidden");await loadRemoteChats();kgNavigate("messages");openChat(id);toast("Вы присоединились к чату");return;
+  }
   if(b.id==="kg-calls-refresh"){await kgRenderRoute("calls");return}
   if(b.dataset.kgRoute){kgNavigate(b.dataset.kgRoute);return}
   if(b.dataset.kgContactProfile){await openProfile(b.dataset.kgContactProfile);return}
@@ -2421,7 +2458,7 @@ async function kgOpenCommunity(id){
  const postHtml=(posts||[]).map(p=>'<article class="kg-cvk-post"><small>'+esc(names.get(String(p.author_id))||"Пользователь")+' · '+esc(new Date(p.created_at).toLocaleString("ru-RU"))+'</small><p>'+esc(p.body||"")+'</p>'+(safeHttpUrl(p.image_url)?'<img src="'+esc(safeHttpUrl(p.image_url))+'" alt="Фото публикации">':"")+'<div class="community-actions"><button data-kg-like="'+esc(p.id)+'">♡ Нравится</button><button data-kg-comments="'+esc(p.id)+'">Комментарии</button>'+(canManage?'<button data-kg-post-delete="'+esc(p.id)+'" data-community-id="'+esc(id)+'">Удалить</button>':"")+'</div><div id="kg-comments-'+esc(p.id)+'"></div></article>').join("");
  const cover=safeHttpUrl(c.cover_url),avatar=safeHttpUrl(c.avatar_url);
  const management=canManage?'<h3>Участники ('+(members||[]).length+')</h3>'+(members||[]).map(m=>'<div class="admin-row"><b>'+esc(db.users.find(u=>String(u.supabaseId)===String(m.user_id))?.displayName||String(m.user_id).slice(0,8))+'</b> · '+esc(KG_COMMUNITY_ROLE[m.role]||m.role)+(String(m.user_id)!==String(me.supabaseId)?'<select data-kg-role="'+esc(m.user_id)+'" data-community-id="'+esc(id)+'"><option value="member" '+(m.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(m.role==="moderator"?"selected":"")+'>Модератор</option><option value="editor" '+(m.role==="editor"?"selected":"")+'>Редактор</option><option value="admin" '+(m.role==="admin"?"selected":"")+'>Администратор</option></select><button data-kg-kick="'+esc(m.user_id)+'" data-community-id="'+esc(id)+'">Исключить</button>':"")+'</div>').join(""):"";
- const html='<div class="kg-community-vk"><div class="kg-cvk-cover" '+(cover?'style="background-image:url(&quot;'+esc(cover)+'&quot;)"':'')+'></div><div class="kg-cvk-main"><div class="kg-cvk-avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="">':esc((c.name||"K").slice(0,1).toUpperCase()))+'</div><div class="kg-cvk-title">'+esc(c.name)+'</div><div class="kg-cvk-count">'+(members||[]).length+' участников · '+(c.kind==="public"?"Публичная страница":"Группа")+'</div><p class="kg-cvk-description">'+esc(c.description||"Описание пока не добавлено")+'</p><div class="kg-cvk-actions">'+(role?'<button class="primary" disabled>✓ Вы участник</button><button data-kg-leave="'+esc(id)+'">Выйти</button>':'<button class="primary" data-kg-community-join="'+esc(id)+'">Вступить</button>')+(canManage||canDeleteCommunity?'<button data-kg-community-manage="'+esc(id)+'">••• Управление</button>':"")+'<button data-kg-list>← К сообществам</button></div></div><div class="kg-cvk-tabs"><button class="active" data-cvk-tab="posts">Главная</button><button data-cvk-tab="info">Информация</button>'+'</div><div class="kg-cvk-content"><section data-cvk-panel="posts">'+(canPost?'<div class="kg-cvk-postbox"><textarea id="kg-community-post" maxlength="4000" placeholder="Что нового?"></textarea><input id="kg-community-image" placeholder="Ссылка на фото (необязательно)"><button id="kg-community-publish" data-community-id="'+esc(id)+'">Опубликовать</button></div>':"")+(postHtml||'<div class="kg-page-empty">Публикаций пока нет.</div>')+'</section><section data-cvk-panel="info" hidden><div class="kg-cvk-info"><b>Описание</b><p>'+esc(c.description||"Описание пока не добавлено")+'</p><p>Адрес сообщества: '+esc(c.slug||"—")+'</p><p>Тип: '+(c.kind==="public"?"Публичная страница":"Группа")+'</p><p>Доступ: '+(c.is_private?"Закрытое":"Открытое")+'</p><p>Создано: '+new Date(c.created_at).toLocaleDateString("ru-RU")+'</p></div></section></div></div>';
+ const html='<div class="kg-community-vk"><div class="kg-cvk-cover" '+(cover?'style="background-image:url(&quot;'+esc(cover)+'&quot;)"':'')+'></div><div class="kg-cvk-main"><div class="kg-cvk-avatar">'+(avatar?'<img src="'+esc(avatar)+'" alt="">':esc((c.name||"K").slice(0,1).toUpperCase()))+'</div><div class="kg-cvk-title">'+esc(c.name)+'</div><div class="kg-cvk-count">'+(members||[]).length+' участников · '+(c.kind==="public"?"Публичная страница":"Группа")+'</div><p class="kg-cvk-description">'+esc(c.description||"Описание пока не добавлено")+'</p><div class="kg-cvk-actions">'+(role?'<button class="primary" disabled>✓ Вы участник</button><button data-kg-leave="'+esc(id)+'">Выйти</button>':'<button class="primary" data-kg-community-join="'+esc(id)+'">Вступить</button>')+'<button data-kg-copy-link="community" data-community-id="'+esc(id)+'">🔗 Скопировать ссылку</button>'+(canManage||canDeleteCommunity?'<button data-kg-community-manage="'+esc(id)+'">••• Управление</button>':"")+'<button data-kg-list>← К сообществам</button></div></div><div class="kg-cvk-tabs"><button class="active" data-cvk-tab="posts">Главная</button><button data-cvk-tab="info">Информация</button>'+'</div><div class="kg-cvk-content"><section data-cvk-panel="posts">'+(canPost?'<div class="kg-cvk-postbox"><textarea id="kg-community-post" maxlength="4000" placeholder="Что нового?"></textarea><input id="kg-community-image" placeholder="Ссылка на фото (необязательно)"><button id="kg-community-publish" data-community-id="'+esc(id)+'">Опубликовать</button></div>':"")+(postHtml||'<div class="kg-page-empty">Публикаций пока нет.</div>')+'</section><section data-cvk-panel="info" hidden><div class="kg-cvk-info"><b>Описание</b><p>'+esc(c.description||"Описание пока не добавлено")+'</p><p>Адрес сообщества: '+esc(c.slug||"—")+'</p><p>Тип: '+(c.kind==="public"?"Публичная страница":"Группа")+'</p><p>Доступ: '+(c.is_private?"Закрытое":"Открытое")+'</p><p>Создано: '+new Date(c.created_at).toLocaleDateString("ru-RU")+'</p></div></section></div></div>';
  modal(c.name,html);
 }
 document.addEventListener("click",e=>{
