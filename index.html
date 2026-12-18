@@ -325,64 +325,99 @@ function showUsersAdmin(){
 
 async function loadSupportChats(){
  if(!me?.supabaseId)return;
+ const staff=isStaff();
  let query=supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
- if(!isStaff())query=query.eq("user_id",me.supabaseId);
+ if(!staff)query=query.eq("user_id",me.supabaseId);
  const {data:tickets,error}=await query;
- if(error){console.warn("KolorGram support chats:",error.message);return}
- const rows=tickets||[],ids=rows.map(t=>t.id);let replies=[];
- if(ids.length){const result=await supabaseClient.from("support_replies").select("*").in("ticket_id",ids).order("created_at");if(result.error)console.warn("Support replies:",result.error.message);else replies=result.data||[]}
- const replyMap=new Map();for(const r of replies){const a=replyMap.get(String(r.ticket_id))||[];a.push(r);replyMap.set(String(r.ticket_id),a)}
- const supportChats=rows.map(t=>({id:"support-ticket:"+t.id,type:"direct",title:"Поддержка KolorGram",supportChat:true,supportTicket:t,remote:false,members:[me.id],createdAt:t.created_at,messages:[{id:"ticket:"+t.id,sender_id:t.user_id,body:t.message||"",created_at:t.created_at,message_type:"text",reactions:{}},...(replyMap.get(String(t.id))||[]).map(x=>({id:"support-reply:"+x.id,sender_id:x.sender_id,body:x.message||"",created_at:x.created_at,message_type:"text",reactions:{}}))]}));
- if(!isStaff()&&!supportChats.length)supportChats.push({id:"support-new",type:"direct",title:"Поддержка KolorGram",supportChat:true,supportTicket:null,remote:false,members:[me.id],createdAt:Date.now(),messages:[]});
+ if(error)throw error;
+ const rows=tickets||[],ids=rows.map(t=>t.id);
+ let replies=[];
+ if(ids.length){
+  const result=await supabaseClient.from("support_replies").select("*").in("ticket_id",ids).order("created_at",{ascending:true});
+  if(result.error)throw result.error;
+  replies=result.data||[];
+ }
+ const replyMap=new Map();
+ for(const r of replies){const key=String(r.ticket_id),list=replyMap.get(key)||[];list.push(r);replyMap.set(key,list)}
+ const supportChats=rows.map(t=>({
+  id:"support-ticket:"+t.id,type:"direct",title:"Поддержка · "+(t.subject||"Обращение"),
+  supportChat:true,supportTicket:t,remote:false,members:[t.user_id],
+  createdAt:t.created_at,
+  messages:[{id:"ticket:"+t.id,sender_id:t.user_id,body:t.message||"",created_at:t.created_at,message_type:"text",reactions:{}},
+   ...(replyMap.get(String(t.id))||[]).map(x=>({id:"support-reply:"+x.id,sender_id:x.sender_id,body:x.message||"",created_at:x.created_at,message_type:"text",reactions:{}}))]
+ }));
+ if(!staff&&!supportChats.length)supportChats.push({id:"support-new",type:"direct",title:"Поддержка KolorGram",supportChat:true,supportTicket:null,remote:false,members:[me.supabaseId],createdAt:Date.now(),messages:[]});
  db.chats=db.chats.filter(c=>!c.supportChat).concat(supportChats);
 }
 async function sendSupportChatMessage(body,chatOverride=active){
- const message=String(body||"").trim();if(!message||!me?.supabaseId)return false;const chat=chatOverride;const focusThisChat=String(active?.id)===String(chat?.id);
+ const message=String(body||"").trim(),chat=chatOverride;
+ if(!message||!me?.supabaseId||!chat?.supportChat)return false;
+ if(message.length>4000){toast("Сообщение слишком длинное (максимум 4000 символов)");return false}
  try{
   if(!chat.supportTicket){
    const {data,error}=await supabaseClient.rpc("kg_create_support_ticket",{p_subject:"Обращение из чата KolorGram",p_message:message});
    if(error)throw error;
+   const ticketId=typeof data==="string"?data:data?.id;
+   await loadSupportChats();chats=visibleChats();
+   const created=ticketId?chats.find(c=>String(c.supportTicket?.id)===String(ticketId)):chats.find(c=>c.supportChat&&c.supportTicket);
+   if(created){active=created;openChat(created.id)}
   }else{
-   if(chat.supportTicket.status==="closed"){toast("Это обращение закрыто. Создайте новое через поддержку.");return false}
+   if(String(chat.supportTicket.status||"open")==="closed"){toast("Обращение закрыто. Создайте новое через раздел поддержки.");return false}
    const {error}=await supabaseClient.rpc("kg_reply_support_ticket",{p_ticket_id:chat.supportTicket.id,p_message:message});
    if(error)throw error;
+   await loadSupportChats();chats=visibleChats();
+   const updated=chats.find(c=>String(c.supportTicket?.id)===String(chat.supportTicket.id));
+   if(updated&&String(active?.supportTicket?.id)===String(chat.supportTicket.id)){active=updated;openChat(updated.id)}
   }
-  await loadSupportChats();chats=visibleChats();
-  const updated=chats.find(c=>c.supportChat&&(!chat.supportTicket||String(c.supportTicket?.id)===String(chat.supportTicket.id)))||chats.find(c=>c.supportChat);
-  if(updated&&focusThisChat){active=updated;openChat(updated.id)}
   toast("Сообщение отправлено");return true;
- }catch(err){toast("Не удалось отправить сообщение: "+(err.message||"ошибка базы данных"));return false}
+ }catch(err){console.error("Support send:",err);toast("Не удалось отправить сообщение: "+(err.message||"ошибка сервера"));return false}
 }
-
 async function loadSupportCenter(staffView=false){
-  if(!me?.supabaseId)return toast("Поддержка доступна после входа в аккаунт");
-  const box=$("#modbody");if(box)box.dataset.view="support";
-  let ticketQuery=supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
-  if(!staffView)ticketQuery=ticketQuery.eq("user_id",me.supabaseId);
-  const {data:tickets,error}=await ticketQuery;
-  if(error){toast("Не удалось загрузить обращения: "+error.message);return}
-  const rows=(tickets||[]).map(t=>{
-    const author=db.users.find(u=>u.supabaseId===t.user_id);
-    const status=String(t.status||"open");
-    return `<div class="admin-row"><b>${esc(t.subject||"Обращение")}</b><br><small>${esc(author?.displayName||author?.username||(t.user_id===me.supabaseId?"Вы":"Пользователь"))} · ${new Date(t.created_at).toLocaleString()}</small><p>${esc(t.message||"")}</p><span class="${status==="closed"?"ticket-closed":"ticket-open"}">${esc(status)}</span><br><button data-support-open="${t.id}">Открыть переписку</button></div>`;
+ if(!me?.supabaseId)return toast("Войдите в KolorGram, чтобы открыть поддержку");
+ if(staffView&&!isStaff())return toast("Очередь обращений доступна только сотрудникам поддержки");
+ const box=$("#modbody");if(box)box.dataset.view="support";
+ modal(staffView?"Очередь поддержки":"Поддержка KolorGram",'<p>Загружаем обращения…</p>');
+ $("#modbody").dataset.view="support";
+ try{
+  let q=supabaseClient.from("support_tickets").select("*").order("created_at",{ascending:false});
+  if(!staffView)q=q.eq("user_id",me.supabaseId);
+  const {data:tickets,error}=await q;
+  if(error)throw error;
+  const rows=tickets||[];
+  const cards=rows.map(t=>{
+   const author=db.users.find(u=>String(u.supabaseId)===String(t.user_id));
+   const status=String(t.status||"open").toLowerCase();
+   const label=status==="closed"?"Закрыто":status==="answered"?"Есть ответ":"Ожидает ответа";
+   return '<div class="admin-row support-ticket-card"><b>'+esc(t.subject||"Обращение")+'</b><br><small>'+esc(staffView?(author?.displayName||author?.username||"Пользователь"):"Ваше обращение")+' · '+(t.created_at?new Date(t.created_at).toLocaleString():"")+'</small><p>'+esc(String(t.message||"").slice(0,240))+'</p><span class="'+(status==="closed"?"ticket-closed":"ticket-open")+'">'+label+'</span><br><button data-support-open="'+esc(t.id)+'">Открыть переписку</button></div>';
   }).join("");
-  const createForm=staffView?"":`<h3>Новое обращение</h3><input id="support-subject" maxlength="120" placeholder="Тема обращения"><textarea id="support-message" maxlength="4000" placeholder="Опишите проблему"></textarea><button id="support-create">Отправить в поддержку</button><hr>`;
-  modal(staffView?"Очередь поддержки":"Поддержка KolorGram",`${createForm}<h3>${staffView?"Все обращения":"Мои обращения"}</h3>${rows||"<p>Обращений пока нет.</p>"}`);
+  const form=staffView?"":'<section class="support-new-form"><h3>Новое обращение</h3><input id="support-subject" maxlength="120" placeholder="Тема обращения"><textarea id="support-message" maxlength="4000" placeholder="Подробно опишите проблему"></textarea><button id="support-create">Отправить обращение</button></section>';
+  const controls='<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button id="support-refresh">↻ Обновить</button><button id="support-back-main">Закрыть</button></div>';
+  $("#modbody").innerHTML=form+controls+'<h3>'+(staffView?"Все обращения":"История обращений")+' · '+rows.length+'</h3>'+(cards||'<p class="empty">Обращений пока нет.</p>');
+ }catch(err){console.error("Support list:",err);$("#modbody").innerHTML='<p>Не удалось загрузить обращения: '+esc(err.message||"ошибка")+'</p><button id="support-refresh">Повторить</button>'}
 }
 async function openSupportThread(ticketId){
- // Refresh the signed-in user role from Supabase before deciding which controls to show.
- if(me?.supabaseId){const roleResult=await supabaseClient.from("profiles").select("role").eq("id",me.supabaseId).maybeSingle();if(!roleResult.error&&roleResult.data){me.role=roleResult.data.role||"user";const local=db.users.find(u=>String(u.supabaseId)===String(me.supabaseId));if(local)local.role=me.role;}}
- const {data:t,error}=await supabaseClient.from("support_tickets").select("*").eq("id",ticketId).single();
- if(error){toast("Не удалось открыть обращение: "+error.message);return}
- const {data:replies,error:replyError}=await supabaseClient.from("support_replies").select("*").eq("ticket_id",ticketId).order("created_at");
- if(replyError){toast("Не удалось загрузить ответы: "+replyError.message);return}
- const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
- const html=all.map(m=>{const u=db.users.find(x=>x.supabaseId===m.sender_id);return `<div class="admin-row"><b>${esc(m.sender_id===me.supabaseId?"Вы":u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"))}</b><p>${esc(m.message||"")}</p><small>${m.created_at?new Date(m.created_at).toLocaleString():""}</small></div>`}).join("");
- const replyBox=t.status==="closed"?'<p class="ticket-closed">Обращение закрыто. Новые ответы недоступны.</p>':`<textarea id="support-reply" maxlength="4000" placeholder="Ваш ответ"></textarea><button id="support-reply-send" data-ticket-id="${t.id}">Отправить ответ</button>`;
- const canCloseTicket=isStaff()||t.user_id===me.supabaseId;
- const closeButton=canCloseTicket&&t.status!=="closed"?'<button id="support-close-ticket" data-ticket-id="'+t.id+'" data-ticket-owner="'+t.user_id+'">Закрыть обращение</button>':"";
- modal("Обращение: "+(t.subject||"Поддержка"),html+replyBox+closeButton+'<button id="support-back">'+(isStaff()?"Назад к очереди":"Назад к обращениям")+"</button>");
- $("#modbody").dataset.view="support";
+ if(!me?.supabaseId)return toast("Необходима авторизация");
+ try{
+  const roleResult=await supabaseClient.from("profiles").select("role,is_banned").eq("id",me.supabaseId).maybeSingle();
+  if(roleResult.error)throw roleResult.error;
+  if(roleResult.data){me.role=roleResult.data.role||"user";me.banned=!!roleResult.data.is_banned}
+  const {data:t,error}=await supabaseClient.from("support_tickets").select("*").eq("id",ticketId).single();
+  if(error)throw error;
+  if(!isStaff()&&String(t.user_id)!==String(me.supabaseId))throw Error("Нет доступа к этому обращению");
+  const {data:replies,error:replyError}=await supabaseClient.from("support_replies").select("*").eq("ticket_id",ticketId).order("created_at",{ascending:true});
+  if(replyError)throw replyError;
+  const all=[{sender_id:t.user_id,message:t.message,created_at:t.created_at,first:true},...(replies||[])];
+  const html=all.map(m=>{
+   const own=String(m.sender_id)===String(me.supabaseId),u=db.users.find(x=>String(x.supabaseId)===String(m.sender_id));
+   const who=own?"Вы":(u?.displayName||u?.username||(isStaff()?"Пользователь":"Поддержка"));
+   return '<div class="admin-row" style="margin:8px 0"><b>'+esc(who)+'</b><p style="white-space:pre-wrap">'+esc(m.message||"")+'</p><small>'+(m.created_at?new Date(m.created_at).toLocaleString():"")+'</small></div>';
+  }).join("");
+  const status=String(t.status||"open").toLowerCase(),closed=status==="closed";
+  const reply=closed?'<p class="ticket-closed">Обращение закрыто. Чтобы продолжить общение, создайте новое обращение.</p>':'<textarea id="support-reply" maxlength="4000" placeholder="Напишите сообщение…"></textarea><button id="support-reply-send" data-ticket-id="'+esc(t.id)+'">Отправить ответ</button>';
+  const close=(!closed&&(isStaff()||String(t.user_id)===String(me.supabaseId)))?'<button id="support-close-ticket" data-ticket-id="'+esc(t.id)+'" data-ticket-owner="'+esc(t.user_id)+'">Закрыть обращение</button>':"";
+  modal("Обращение · "+(t.subject||"Поддержка"),'<div><small>Статус: '+(closed?"Закрыто":status==="answered"?"Есть ответ":"Открыто")+'</small></div><div style="max-height:48vh;overflow:auto">'+html+'</div>'+reply+close+'<button id="support-back">'+(isStaff()?"Назад к очереди":"Назад к обращениям")+'</button>');
+  $("#modbody").dataset.view="support";
+ }catch(err){console.error("Open support:",err);toast("Не удалось открыть обращение: "+(err.message||"ошибка доступа"))}
 }
 async function showModeration(){
  if(!hasRole("creator","deputy","admin","senior_moderator","moderator"))return toast("Недостаточно прав");
