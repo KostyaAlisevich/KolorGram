@@ -756,7 +756,10 @@ async function remoteSetRole(userId,role){
 }
 async function boot(){
  load();setAuthMode("login");
- if(!supabaseClient){$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте подключение и обновите страницу.";return}
+ // Не показываем форму входа, пока Supabase проверяет сохранённую сессию.
+ $("#auth").classList.add("hidden");
+ $("#app").classList.add("hidden");
+ if(!supabaseClient){$("#auth").classList.remove("hidden");$("#autherr").textContent="Не загрузилась библиотека авторизации. Проверьте интернет и обновите страницу.";return}
  try{
   let result=null,lastError=null;
   for(let attempt=0;attempt<3;attempt++){
@@ -768,15 +771,19 @@ async function boot(){
   const session=result?.data?.session;
   if(session?.user){
    me=await withTimeout(loadRemoteProfile(session.user),15000,"Сессия сохранена, но профиль не загрузился. Проверьте интернет и обновите страницу.");
-   if(me.banned){await supabaseClient.auth.signOut();me=null;$("#autherr").textContent="Этот аккаунт заблокирован.";return}
+   if(me.banned){await supabaseClient.auth.signOut();me=null;$("#auth").classList.remove("hidden");$("#autherr").textContent="Этот аккаунт заблокирован.";return}
    localStorage.setItem(DB_KEY+"_session",String(me.id));
    await withTimeout(start(),25000,"Вход восстановлен, но загрузка чатов занимает слишком долго.");
-  }else if(localStorage.getItem(AUTH_STORAGE_KEY)){
-   $("#autherr").textContent="Сохранённая сессия найдена, но Supabase пока не подтвердил вход. Проверьте интернет и обновите страницу. Данные входа не удалены.";
+  }else{
+   // Только подтверждённое отсутствие сессии показывает форму входа.
+   $("#auth").classList.remove("hidden");
+   if(localStorage.getItem(AUTH_STORAGE_KEY))$("#autherr").textContent="Сохранённая сессия не подтверждена Supabase. Проверьте интернет; если вход не восстановится, войдите снова.";
   }
  }catch(e){
   console.error("KolorGram session restore:",e);
-  $("#autherr").textContent="Не удалось проверить сохранённый вход: "+(e.message||"ошибка подключения")+". Сохранённая сессия не удалена; попробуйте обновить страницу при стабильном интернете.";
+  // При временной сетевой ошибке не сбрасываем приложение на экран входа.
+  $("#auth").classList.remove("hidden");
+  $("#autherr").textContent="Не удалось проверить сохранённый вход: "+(e.message||"ошибка подключения")+". Сессия не удалена. Попробуйте ещё раз при стабильном интернете.";
  }
 }
 $("#staffpanel").onclick=renderAdminPanel;
