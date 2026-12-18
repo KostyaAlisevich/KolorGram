@@ -1078,6 +1078,28 @@ async function loadGiftInventory(userId=me?.supabaseId){
  const byId=new Map((gifts||[]).map(g=>[String(g.id),g]));
  return rows.map(row=>({...(byId.get(String(row.gift_id))||{}),quantity:row.quantity})).filter(g=>g.id);
 }
+async function loadShopInventory(userId=me?.supabaseId){
+ if(!userId)return [];
+ const {data:purchases,error}=await supabaseClient.from("kg_shop_purchases").select("product_id,product_name,price,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(200);
+ if(error)throw error;
+ if(!purchases?.length)return [];
+ const counts=new Map();
+ for(const item of purchases){
+  const key=String(item.product_id||item.product_name);
+  const old=counts.get(key)||{product_id:item.product_id,name:item.product_name,quantity:0,lastBought:item.created_at,price:item.price};
+  old.quantity++;
+  counts.set(key,old);
+ }
+ const ids=[...new Set(purchases.map(x=>x.product_id).filter(Boolean))];
+ let products=[];
+ if(ids.length){
+  const result=await supabaseClient.from("kg_shop_products").select("id,name,description,image_url").in("id",ids);
+  if(result.error)throw result.error;
+  products=result.data||[];
+ }
+ const byId=new Map(products.map(p=>[String(p.id),p]));
+ return [...counts.values()].map(item=>({...item,...(byId.get(String(item.product_id))||{})}));
+}
 async function openGiftShop(){
  const {data:gifts,error}=await supabaseClient.from("kg_gifts").select("id,name,description,image_url,price,rarity").eq("is_active",true).order("price");
  if(error)return toast("Не удалось загрузить магазин: "+error.message);
@@ -1136,6 +1158,8 @@ async function openProfile(targetId=me?.supabaseId){
   if(giftError)throw giftError;
   const inventory=own?await loadGiftInventory(targetId):[];
   const inventoryCards=inventory.map(g=>'<div style="display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #49365d;border-radius:12px;background:#211a2b"><img src="'+esc(safeHttpUrl(g.image_url))+'" alt="" style="width:48px;height:48px;object-fit:contain"><span><b>'+esc(g.name)+'</b><small style="display:block;color:#b9a9c9">В наличии: '+g.quantity+'</small></span></div>').join("");
+  const shopInventory=own?await loadShopInventory(targetId):[];
+  const shopInventoryCards=shopInventory.map(item=>'<div style="display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #49365d;border-radius:12px;background:#211a2b">'+(safeHttpUrl(item.image_url)?'<img src="'+esc(safeHttpUrl(item.image_url))+'" alt="" style="width:48px;height:48px;object-fit:contain">':'<div style="width:48px;height:48px;display:grid;place-items:center;font-size:25px">🎁</div>')+'<span><b>'+esc(item.name||item.product_name)+'</b><small style="display:block;color:#b9a9c9">Куплено: '+item.quantity+'</small></span></div>').join("");
   const giftCards=(receivedGifts||[]).map(g=>`<div style="display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #443452;border-radius:12px;background:#211a2b"><img src="${esc(safeHttpUrl(g.gift_image_url))}" alt="" style="width:58px;height:58px;object-fit:contain"><div><b>${esc(g.gift_name)}</b><small style="display:block;color:#b6a8c5">${g.sender_id===me.supabaseId?"Отправлено тобой":"Получен подарок"} · ${new Date(g.created_at).toLocaleDateString()}</small>${g.message?`<small style="display:block">${esc(g.message)}</small>`:""}</div></div>`).join("");
 
   const avatar=safeHttpUrl(p.avatar_url),cover=safeHttpUrl(p.cover_url);
@@ -1150,7 +1174,7 @@ async function openProfile(targetId=me?.supabaseId){
    '<div class="wall-head-info"><h2>'+esc(p.display_name||p.username)+(p.is_verified?' ✓':'')+'</h2><small>@'+esc(p.username)+'</small></div></div>'+
    (p.status?'<div class="wall-status">'+esc(p.status)+'</div>':'')+
    '<p style="white-space:pre-wrap;font-size:13px;color:#d3c5e1">'+esc(p.bio||"Пользователь пока ничего не рассказал о себе.")+'</p>'+
-   (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button><button id="wall-send-gift" data-wall-user="'+esc(targetId)+'">🎁 Отправить подарок</button>':'<div class="wall-editor"><button id="wall-gift-shop">🛍 Магазин подарков</button><h3>🎒 Мои подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(inventoryCards||'<p class="empty">Инвентарь пока пуст.</p>')+'</div></div>')+'<h3>🎁 Подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Подарков пока нет.</p>')+'</div>'+
+   (!own?'<button id="wall-message" data-wall-user="'+esc(targetId)+'">Написать сообщение</button><button id="wall-send-gift" data-wall-user="'+esc(targetId)+'">🎁 Отправить подарок</button>':'<div class="wall-editor"><button id="wall-gift-shop">🛍 Магазин подарков</button><h3>🎒 Мои подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(inventoryCards||'<p class="empty">Инвентарь пока пуст.</p>')+'</div><h3>🛍 Купленные товары</h3><div style="display:flex;flex-direction:column;gap:8px">'+(shopInventoryCards||'<p class="empty">Купленных товаров пока нет.</p>')+'</div></div>')+'<h3>🎁 Подарки</h3><div style="display:flex;flex-direction:column;gap:8px">'+(giftCards||'<p class="empty">Подарков пока нет.</p>')+'</div>'+
    (own?'<details class="wall-editor"><summary style="cursor:pointer;font-weight:700">Настроить профиль</summary><input id="wall-display-name" maxlength="40" placeholder="Отображаемое имя" value="'+esc(p.display_name||p.username)+'"><textarea id="wall-bio" maxlength="500" placeholder="О себе">'+esc(p.bio||"")+'</textarea><div class="wall-grid"><label class="upload-choice">Аватарка<input id="wall-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"></label><label class="upload-choice">Обложка<input id="wall-cover-file" type="file" accept="image/jpeg,image/png,image/webp"></label><input id="wall-status" maxlength="80" placeholder="Статус" value="'+esc(p.status||"")+'"><input id="wall-accent" type="color" value="'+accent+'" aria-label="Цвет профиля"></div><small style="color:#b7a8c7">Выбери изображения прямо из галереи телефона. До 5 МБ каждое.</small><button id="wall-save-profile">Сохранить оформление</button></details>'+
    '<div class="wall-editor"><b>Новая публикация</b><textarea id="wall-post-body" maxlength="3000" placeholder="Что нового?"></textarea><input id="wall-post-image" type="url" placeholder="Ссылка на фото (необязательно)"><button id="wall-post-submit">Опубликовать</button></div>':'')+
    '<h3 style="margin:18px 0 6px">Стена</h3><div id="wall-posts">'+postHtml+'</div></div>';
