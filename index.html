@@ -2206,6 +2206,34 @@ async function kgJoinCommunity(id){
  if(error&&error.code!=="23505")return toast("Не удалось вступить: "+error.message);
  await kgOpenCommunity(id);
 }
+async function kgSaveCommunityAvatar(id){
+ const input=$("#kg-community-avatar-file"),file=input?.files?.[0];
+ if(!file)return toast("Сначала выберите изображение");
+ if(!["image/jpeg","image/png","image/webp"].includes(file.type))return toast("Выберите JPG, PNG или WEBP");
+ if(file.size>5*1024*1024)return toast("Размер изображения не должен превышать 5 МБ");
+ const {data:membership,error:membershipError}=await supabaseClient.from("kg_community_members").select("role").eq("community_id",id).eq("user_id",me.supabaseId).maybeSingle();
+ if(membershipError)return toast("Не удалось проверить права: "+membershipError.message);
+ if(!(membership?.role==="owner"||membership?.role==="admin"||hasRole("creator","deputy")))return toast("Менять аватарку могут только владелец и администратор");
+ const button=$("#kg-community-avatar-save");if(button){button.disabled=true;button.textContent="Загружаем…";}
+ try{
+  const bytes=await file.arrayBuffer(),blob=new Blob([bytes],{type:file.type});
+  const ext=file.type==="image/png"?"png":file.type==="image/webp"?"webp":"jpg";
+  const path=me.supabaseId+"/community-"+id+"-"+Date.now()+"."+ext;
+  const {error:uploadError}=await supabaseClient.storage.from("profile-media").upload(path,blob,{contentType:file.type,upsert:false});
+  if(uploadError)throw uploadError;
+  const url=supabaseClient.storage.from("profile-media").getPublicUrl(path).data.publicUrl;
+  const {data:updated,error:updateError}=await supabaseClient.from("kg_communities").update({avatar_url:url}).eq("id",id).select("id,avatar_url").maybeSingle();
+  if(updateError)throw updateError;
+  if(!updated?.id)throw Error("Supabase не сохранил аватарку. Проверьте RLS-политику UPDATE для kg_communities.");
+  const cached=kgCommunityCache.find(c=>String(c.id)===String(id));if(cached)cached.avatar_url=url;
+  toast("Аватарка сообщества обновлена");
+  await kgOpenCommunity(id);
+ }catch(err){
+  console.error("KolorGram community avatar upload failed",err);
+  toast("Не удалось изменить аватарку: "+(err.message||"неизвестная ошибка"));
+  if(button){button.disabled=false;button.textContent="Сохранить аватарку";}
+ }
+}
 async function kgOpenCommunity(id){
  const {data:c,error}=await supabaseClient.from("kg_communities").select("*").eq("id",id).single();if(error)return toast("Не удалось открыть: "+error.message);
  const [{data:membership},{data:members},{data:posts}]=await Promise.all([
@@ -2218,7 +2246,7 @@ async function kgOpenCommunity(id){
  const ids=[...new Set((posts||[]).map(p=>p.author_id))],names=new Map(db.users.filter(u=>ids.includes(u.supabaseId)).map(u=>[u.supabaseId,u.displayName||u.username]));
  const postHtml=(posts||[]).map(p=>'<article class="community-post"><small>'+esc(names.get(p.author_id)||"Пользователь")+' · '+esc(new Date(p.created_at).toLocaleString("ru-RU"))+'</small><p>'+esc(p.body||"")+'</p>'+(p.image_url?'<img src="'+esc(p.image_url)+'">':"")+'<div class="community-actions"><button data-kg-like="'+esc(p.id)+'">♡ Нравится</button><button data-kg-comments="'+esc(p.id)+'">Комментарии</button>'+(canManage?'<button data-kg-post-delete="'+esc(p.id)+'" data-community-id="'+esc(id)+'">Удалить</button>':"")+'</div><div id="kg-comments-'+esc(p.id)+'"></div></article>').join("");
  const manage=canManage?'<h3>Участники ('+(members||[]).length+')</h3>'+ (members||[]).map(m=>'<div class="admin-row"><b>'+esc(db.users.find(u=>u.supabaseId===m.user_id)?.displayName||m.user_id.slice(0,8))+'</b> · '+esc(KG_COMMUNITY_ROLE[m.role]||m.role)+(m.user_id!==me.supabaseId?'<select data-kg-role="'+esc(m.user_id)+'" data-community-id="'+esc(id)+'"><option value="member" '+(m.role==="member"?"selected":"")+'>Участник</option><option value="moderator" '+(m.role==="moderator"?"selected":"")+'>Модератор</option><option value="editor" '+(m.role==="editor"?"selected":"")+'>Редактор</option><option value="admin" '+(m.role==="admin"?"selected":"")+'>Администратор</option></select><button data-kg-kick="'+esc(m.user_id)+'" data-community-id="'+esc(id)+'">Исключить</button>':"")+'</div>').join(""):"";
- modal(c.name,'<div class="community-card"><b>'+esc(c.name)+'</b><p>'+esc(c.description||"")+'</p><small>'+esc(c.slug)+' · '+(members||[]).length+' участников</small><div class="community-actions">'+(role?'<span class="community-role">'+esc(KG_COMMUNITY_ROLE[role]||role)+'</span><button data-kg-leave="'+esc(id)+'">Выйти</button>':'<button data-kg-community-join="'+esc(id)+'">Вступить</button>')+(canDeleteCommunity?'<button data-kg-community-delete="'+esc(id)+'">🗑 Удалить сообщество</button>':"")+'<button data-kg-list>← К списку</button></div></div>'+(canPost?'<div class="wall-editor"><textarea id="kg-community-post" maxlength="4000" placeholder="Написать публикацию..."></textarea><input id="kg-community-image" placeholder="Ссылка на фото (необязательно)"><button id="kg-community-publish" data-community-id="'+esc(id)+'">Опубликовать</button></div>':"")+'<h3>Публикации</h3>'+(postHtml||'<p class="empty">Публикаций пока нет.</p>')+manage);
+ modal(c.name,'<div class="community-card"><div class="community-head"><div class="community-avatar">'+(c.avatar_url?'<img src="'+esc(c.avatar_url)+'" style="width:100%;height:100%;object-fit:cover;border-radius:14px">':esc((c.name||"K")[0].toUpperCase()))+'</div><div><b>'+esc(c.name)+'</b><p>'+esc(c.description||"")+'</p><small>'+esc(c.slug)+' · '+(members||[]).length+' участников</small></div></div>'+(canManage?'<div class="community-actions" style="margin-top:12px"><input id="kg-community-avatar-file" type="file" accept="image/jpeg,image/png,image/webp"><button id="kg-community-avatar-save" data-community-id="'+esc(id)+'">Сохранить аватарку</button></div>':"")+'<div class="community-actions">'+(role?'<span class="community-role">'+esc(KG_COMMUNITY_ROLE[role]||role)+'</span><button data-kg-leave="'+esc(id)+'">Выйти</button>':'<button data-kg-community-join="'+esc(id)+'">Вступить</button>')+(canDeleteCommunity?'<button data-kg-community-delete="'+esc(id)+'">🗑 Удалить сообщество</button>':"")+'<button data-kg-list>← К списку</button></div></div>'+(canPost?'<div class="wall-editor"><textarea id="kg-community-post" maxlength="4000" placeholder="Написать публикацию..."></textarea><input id="kg-community-image" placeholder="Ссылка на фото (необязательно)"><button id="kg-community-publish" data-community-id="'+esc(id)+'">Опубликовать</button></div>':"")+'<h3>Публикации</h3>'+(postHtml||'<p class="empty">Публикаций пока нет.</p>')+manage);
 }
 async function kgShowComments(postId){
  const {data,error}=await supabaseClient.from("kg_community_comments").select("id,author_id,body,created_at").eq("post_id",postId).order("created_at").limit(100);if(error)return toast("Комментарии: "+error.message);
@@ -2231,6 +2259,7 @@ document.addEventListener("click",async e=>{
  if(t.id==="communities-open")await kgCommunities();
  if(t.id==="kg-community-create-open")modal("Создать сообщество",'<input id="kg-community-name" maxlength="60" placeholder="Название"><input id="kg-community-slug" maxlength="40" placeholder="Адрес: latin-letters"><textarea id="kg-community-description" maxlength="500" placeholder="Описание"></textarea><label>Тип</label><select id="kg-community-kind"><option value="group">Группа</option><option value="public">Публичная страница</option></select><label>Доступ</label><select id="kg-community-private"><option value="public">Открытое</option><option value="private">Закрытое</option></select><button id="kg-community-create">Создать</button>');
  if(t.id==="kg-community-create")await kgCreateCommunity();
+ if(t.id==="kg-community-avatar-save")await kgSaveCommunityAvatar(t.dataset.communityId);
  if(t.dataset.kgCommunityOpen)await kgOpenCommunity(t.dataset.kgCommunityOpen);if(t.dataset.kgCommunityManage)await kgOpenCommunityManagement(t.dataset.kgCommunityManage);
  if(t.dataset.kgCommunityDelete){const id=t.dataset.kgCommunityDelete;const {data:membership,error:membershipError}=await supabaseClient.from("kg_community_members").select("role").eq("community_id",id).eq("user_id",me.supabaseId).maybeSingle();if(membershipError)return toast("Не удалось проверить права: "+membershipError.message);if(!(membership?.role==="owner"||hasRole("creator","deputy")))return toast("Удалять это сообщество нельзя");if(!await kgConfirm("Удалить сообщество полностью?","Удалить сообщество"))return;const {data:deleted,error}=await supabaseClient.from("kg_communities").delete().eq("id",id).select("id").maybeSingle();if(error)return toast("Не удалось удалить сообщество: "+error.message);if(!deleted?.id)return toast("Сообщество не удалено: Supabase не разрешил удаление. Нужно проверить RLS-политику DELETE для kg_communities.");const {data:stillThere,error:checkError}=await supabaseClient.from("kg_communities").select("id").eq("id",id).maybeSingle();if(checkError)return toast("Удаление отправлено, но не удалось проверить результат: "+checkError.message);if(stillThere?.id)return toast("Сообщество осталось в базе. Проверьте RLS-политику DELETE для kg_communities.");toast("Сообщество удалено");await kgCommunities()}
  if(t.dataset.kgCommunityJoin)await kgJoinCommunity(t.dataset.kgCommunityJoin);
