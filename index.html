@@ -588,128 +588,124 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:rgba(184,143,255,
 .kg-cvk-info label{display:block;margin:13px 0 6px;color:#c9b9d8;font-size:13px;font-weight:650}.kg-cvk-info input:not([type=file]),.kg-cvk-info textarea{display:block;width:100%;box-sizing:border-box;background:#17131d;color:#fff;border:1px solid #51405f;border-radius:11px;padding:12px;font:inherit;margin:6px 0}.kg-cvk-info input[type=file]{display:block;width:100%;box-sizing:border-box;margin:8px 0;color:#ddd2e8;font-size:12px}.kg-cvk-info small{display:block;color:#a99bb7;font-size:11px;margin:4px 0 10px}.kg-cvk-info #kg-cvk-save-settings{margin-top:16px;width:100%;padding:12px;border-radius:12px;border:1px solid #a77be4;background:#8b58d4;color:white;font-weight:700}
 .kg-share-link{display:inline-flex!important;width:auto!important;margin-top:7px;padding:7px 10px!important;border-radius:9px!important;background:#342543!important;border:1px solid #58416d!important;color:#e9dcf7!important;font-size:12px!important}
 
-/* KOLORGRAM VK-INSPIRED FULL UI REFRESH */
-:root{--kg-bg:#191919;--kg-panel:#202020;--kg-panel2:#292929;--kg-line:#343434;--kg-text:#f2f2f2;--kg-muted:#929292;--kg-accent:#4f9be8}
-html,body{background:var(--kg-bg);color:var(--kg-text)}
-body{font-family:Inter,Roboto,Arial,sans-serif}
-#app{background:var(--kg-bg);grid-template-columns:340px minmax(0,1fr)}
-.side{background:#191919;border-right:1px solid #303030}
-.side header,.chathead{background:#191919;border-color:#303030}
-.side header .brand i,.welcome i{background:#2787df;border-radius:50%}
-.side header .brand b{letter-spacing:-.3px}
-.side header button,.chathead button,.me button{background:#292929;color:#e9e9e9;border-radius:50%;min-width:38px;min-height:38px}
-.me{border-bottom:1px solid #303030}
-.me>span,.chathead>span{border-radius:50%;background:#3b3b3b;overflow:hidden}
-.stories{border:0;padding:12px 14px}
-.stories>b{font-size:14px}
-.stories #storylist{gap:10px}
-.stories #storylist button{border-radius:13px;min-width:72px;min-height:72px;padding:8px;background:#303030;border:0}
-.search,input,textarea,select{background:#303030;border:1px solid transparent;color:#f3f3f3;border-radius:12px}
-.search:focus,input:focus,textarea:focus,select:focus{border-color:#5a9ddd}
-.side nav:not(.kg-bottom-nav){padding:0 12px 12px}
-.side nav:not(.kg-bottom-nav) button{background:#292929;color:#aaa;border-radius:9px;font-size:11px}
-.side nav:not(.kg-bottom-nav) button.active{background:#3a3a3a;color:white}
-.chatitem{padding:13px 15px;border:0;border-radius:12px;margin:2px 8px}
-.chatitem:hover,.chatitem.active{background:#2b2b2b;border:0}
-.chatitem>i{width:54px;height:54px;min-width:54px;border-radius:50%;background:#383838}
-.chatitem>i img{border-radius:50%}
-.chatitem b{font-size:14px;font-weight:650}
-.chatitem small{font-size:12px;color:#929292}
-.side footer{border-color:#303030}
-.main{background:#191919}
-.chathead{height:70px;padding:0 22px}
-.chathead b{font-size:16px}
-.chathead small{font-size:12px}
-.messages{background:#191919}
-.msg{background:#292929;border:0;border-radius:18px;font-size:14px}
-.msg.mine{background:#315f8a;border:0}
-#send{background:#292929;border:1px solid #383838;border-radius:22px}
-#send button{background:#2787df;border-radius:50%}
-.attachbar button{background:#303030;color:#eee;border-radius:20px}
-.kg-page{background:#191919}
+
+/* KOLORGRAM PURPLE THEME + MOBILE LAYOUT FIX */
+:root{--kg-bg:#100d16;--kg-panel:#1b1524;--kg-panel2:#251c30;--kg-line:#382b46;--kg-text:#f7f2ff;--kg-muted:#a99bb8;--kg-accent:#a879ff}
+html,body{background:#0d0a12;color:#f7f2ff}
+#app{background:#100d16}
+.side{background:#15111c;border-color:#30263a}
+.side header,.chathead{background:#15111c;border-color:#30263a}
+.side header button,.chathead button,.me button{background:#2a2037;color:#e4d5f7;border-radius:12px}
+.me{border-color:#30263a}
+.me>span,.chathead>span{background:#6f49a8;border-radius:13px}
+.stories{background:#15111c;border-color:#30263a}
+.stories #storylist button{background:#2c2039;border:1px solid #8c62c2;color:#eee;border-radius:13px}
+.search,input,textarea,select{background:#100d16;color:#fff;border:1px solid #352b42;border-radius:12px}
+.search:focus,input:focus,textarea:focus,select:focus{border-color:#9b6be0}
+.side nav:not(.kg-bottom-nav) button{background:#211a2b;color:#a99cb7;border-radius:18px}
+.side nav:not(.kg-bottom-nav) button.active{background:#68439d;color:#fff}
+.chatitem{border-left:3px solid transparent;border-radius:0;margin:0;padding:12px 14px}
+.chatitem:hover,.chatitem.active{background:#251c30;border-left-color:#a879ff}
+.chatitem>i{width:52px;height:52px;min-width:52px;border-radius:15px;background:#39294d}
+.chatitem>i img{border-radius:13px}
+.chatitem b{font-size:14px;color:#f7f2ff}
+.chatitem small{font-size:12px;color:#9d91a9}
+.main{background:radial-gradient(ellipse at 50% 0,#21162e,transparent 60%),#100d16;min-height:0}
+.chathead{flex:none}
+.messages{background:transparent}
+.msg{background:#241d2e;border:1px solid #392d48;border-radius:15px}
+.msg.mine{background:#58388a;border-color:#7652a8}
+#send{background:#1b1524;border:1px solid #49365d;border-radius:18px}
+#send button{background:linear-gradient(100deg,#a779ff,#7543d5);color:white;border-radius:12px}
+.attachbar button{background:#30233e;color:#eee;border:1px solid #4b385e;border-radius:10px}
+.kg-page{background:transparent;min-height:0}
 .kg-page-head{padding:12px 4px 18px}
-.kg-page-head h1{font-size:27px}
-.kg-page-head p{color:#999}
-.kg-page-card,.kg-page-row,.kg-page-empty,.admin-row,.admin-stat{background:#222;border-color:#363636;border-radius:14px}
-.kg-page-row{padding:13px}
-.kg-page-avatar{border-radius:50%;background:#383838}
-.kg-page-search{background:#303030!important}
-.kg-page button.kg-action,.kg-page-card button{background:#343434;border-color:#444;border-radius:10px}
-.kg-feed-post,.kg-feed-card,.kg-cvk-post,.kg-community-vk{background:#202020!important;border-color:#333!important}
-.kg-bottom-nav{background:#202020;border-color:#363636;box-shadow:0 -5px 22px #0005}
-.kg-bottom-nav button{color:#888}
-.kg-bottom-nav button.active{background:transparent;color:#fff}
-.kg-bottom-nav button.active span{color:#fff;filter:none}
-.modalbox{background:#222;border-color:#3a3a3a}
-#toast{background:#333}
-.auth{background:#191919}
-.authbox{background:#222;border-color:#393939}
-.tabs{background:#303030}
-.tabs button.active{background:#444}
-.primary{background:#2787df}
+.kg-page-head h1{font-size:24px}
+.kg-page-head p{color:#a99bb8}
+.kg-page-card,.kg-page-row,.kg-page-empty{background:#1b1524;border-color:#3b2d4a;border-radius:15px}
+.kg-page-avatar{background:#39294d;border-radius:15px}
+.kg-page-search{background:#100d16!important}
+.kg-page button.kg-action,.kg-page-card button{background:#39264e;border-color:#5b4374;color:#fff;border-radius:10px}
+.kg-feed-post,.kg-feed-card,.kg-cvk-post,.kg-community-vk{background:#1b1524!important;border-color:#3b2d4a!important}
+.modalbox,.authbox{background:#17121f;border-color:#392c49}
+.tabs{background:#0e0b14}
+.tabs button.active{background:#30233e}
+.primary{background:linear-gradient(100deg,#a779ff,#7543d5)}
+.kg-bottom-nav{background:rgba(22,16,30,.98);border-color:#443452;box-shadow:0 -6px 24px #0007}
+.kg-bottom-nav button{color:#a99bb8}
+.kg-bottom-nav button.active{background:#342443;color:#fff}
+.kg-bottom-nav button.active span{filter:drop-shadow(0 0 5px #c39aff)}
+#staffpanel{display:none!important}
 @media(min-width:701px){
- .kg-bottom-nav{width:min(850px,calc(100% - 380px));background:#202020}
- .app.kg-page-active .main{padding-bottom:84px}
+ #app .kg-bottom-nav{width:min(820px,calc(100% - 370px));background:rgba(22,16,30,.98)}
+ #app.kg-page-active .main{padding-bottom:78px}
+ #app.kg-page-active .kg-page{overflow-y:auto}
 }
 @media(max-width:700px){
- html,body{height:100%;overflow:hidden}
- #app.app{height:100dvh;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);background:#191919}
- #app .side{height:100dvh;min-height:0;width:100%;border:0;display:flex;padding:0 0 calc(68px + env(safe-area-inset-bottom));overflow:hidden}
- #app .side>header{height:62px;min-height:62px;padding:0 17px;border:0;gap:10px}
- #app .side>header:before{content:"Мессенджер";font-size:22px;font-weight:700;flex:1}
+ html,body{width:100%;height:100%;min-height:100%;overflow:hidden}
+ #app.app{height:100dvh;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;background:#100d16}
+ #app .side{height:100%;min-height:0;width:100%;border:0;display:flex;flex-direction:column;padding:0 0 calc(64px + env(safe-area-inset-bottom));overflow:hidden}
+ #app .side>header{height:58px;min-height:58px;padding:0 15px;border:0;gap:10px}
+ #app .side>header:before{content:"Мессенджер";font-size:23px;font-weight:750;flex:1;color:#f7f2ff}
  #app .side>header .brand{display:none}
- #app .side>header button{background:transparent;font-size:22px}
- #app .me{padding:8px 16px 12px;gap:10px}
- #app .me>span{width:42px;height:42px;min-width:42px}
- #app .me>div{flex:1}
- #app .me b{font-size:14px}
- #app .me small{font-size:11px}
- #app .me button{min-width:34px;min-height:34px;padding:6px;font-size:0}
- #app .me button#profile:after{content:"•••";font-size:16px}
+ #app .side>header button{background:#2a2037;border:1px solid #49365d;font-size:20px}
+ #app .me{flex:none;padding:10px 15px;gap:10px;border-bottom:1px solid #30263a}
+ #app .me>span{width:46px;height:46px;min-width:46px;border-radius:50%}
+ #app .me>div{flex:1;min-width:0}
+ #app .me b{font-size:15px}
+ #app .me small{font-size:12px}
+ #app .me button{min-width:36px;min-height:36px;padding:6px;font-size:0}
+ #app .me button#profile:after{content:"•••";font-size:17px}
  #app .me button#supportbtn{display:none}
  #app .me button#logout{display:none}
- #app .stories{padding:9px 14px 12px}
- #app .stories>b{font-size:0}
- #app .stories>b:after{content:"Истории";font-size:14px}
- #app .stories>button{font-size:11px;padding:7px 10px;background:#303030}
- #app .stories #storylist{padding-top:9px;min-height:62px}
- #app .search{margin:8px 16px 10px;width:calc(100% - 32px);height:46px;padding:0 15px;font-size:15px}
- #app .side nav:not(.kg-bottom-nav){overflow-x:auto;flex:none;gap:7px;padding:0 15px 12px}
- #app .side nav:not(.kg-bottom-nav) button{white-space:nowrap;padding:9px 14px;font-size:13px;border-radius:11px}
- #app .chats{padding:0 7px;overscroll-behavior:contain}
- #app .chatitem{margin:2px 5px;padding:12px 9px;gap:12px;border-radius:12px}
- #app .chatitem>i{width:58px;height:58px;min-width:58px}
+ #app .stories{flex:none;padding:9px 14px 10px;border-top:0}
+ #app .stories>b{font-size:14px}
+ #app .stories>button{font-size:11px;padding:7px 10px}
+ #app .stories #storylist{padding-top:8px;min-height:0;gap:8px}
+ #app .stories #storylist button{min-width:65px;min-height:65px;border-radius:14px}
+ #app .search{flex:none;margin:8px 15px 10px;width:calc(100% - 30px);height:45px;padding:0 14px;font-size:14px}
+ #app .side nav:not(.kg-bottom-nav){flex:none;display:flex;overflow-x:auto;gap:7px;padding:0 13px 10px;scrollbar-width:none}
+ #app .side nav:not(.kg-bottom-nav)::-webkit-scrollbar{display:none}
+ #app .side nav:not(.kg-bottom-nav) button{flex:0 0 auto;white-space:nowrap;padding:9px 14px;font-size:12px;border-radius:18px}
+ #app #chats{display:block;flex:1 1 auto;min-height:0;height:auto;overflow-y:auto;overflow-x:hidden;padding:0 0 calc(85px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ #app .chatitem{margin:0;padding:11px 13px;gap:12px;min-height:76px}
+ #app .chatitem>i{width:54px;height:54px;min-width:54px;border-radius:50%}
+ #app .chatitem>i img{border-radius:50%}
  #app .chatitem b{font-size:15px}
- #app .chatitem small{font-size:13px;margin-top:5px}
+ #app .chatitem small{font-size:12px;margin-top:5px}
  #app .side footer{display:none}
- #app .main{display:none}
+ #app .main{display:none;min-height:0;height:100dvh;overflow:hidden}
  #app.openchat:not(.kg-page-active) .side{display:none}
- #app.openchat:not(.kg-page-active) .main{display:flex;height:100dvh;padding:0 0 calc(8px + env(safe-area-inset-bottom))}
+ #app.openchat:not(.kg-page-active) .main{display:flex;height:100dvh;padding:0 0 env(safe-area-inset-bottom)}
  #app.kg-page-active .side{display:none}
- #app.kg-page-active .main{display:flex;height:100dvh;padding:0 0 calc(64px + env(safe-area-inset-bottom))}
- #app .kg-page{padding:15px 16px calc(90px + env(safe-area-inset-bottom))}
- #app .kg-page-head{margin-bottom:15px}
- #app .kg-page-head h1{font-size:28px}
- #app .chathead{height:64px;min-height:64px;padding:0 10px;gap:9px}
+ #app.kg-page-active .main{display:flex;flex-direction:column;height:100dvh;min-height:0;padding:0 0 calc(64px + env(safe-area-inset-bottom));overflow:hidden}
+ #app .kg-page{display:block;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:15px 15px calc(28px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ #app .kg-page.hidden{display:none!important}
+ #app .kg-page-head{margin-bottom:14px}
+ #app .kg-page-head h1{font-size:25px}
+ #app .kg-page-grid{grid-template-columns:minmax(0,1fr)}
+ #app .kg-page-card,#app .kg-page-row{min-width:0}
+ #app .chathead{height:60px;min-height:60px;padding:0 9px;gap:8px}
  #app .chathead #back{display:grid}
- #app .chathead>span{width:42px;height:42px;min-width:42px}
- #app .chathead b{font-size:15px}
+ #app .chathead>span{width:40px;height:40px;min-width:40px}
+ #app .chathead b{font-size:14px}
  #app .chathead small{font-size:11px}
  #app .chathead button{min-width:34px;min-height:34px;padding:5px}
- #app .messages{padding:12px 10px 18px}
+ #app .chatview{min-height:0;overflow:hidden}
+ #app .messages{flex:1;min-height:0;overflow-y:auto;padding:12px 10px 18px}
  #app .msg{max-width:88%;font-size:14px}
- #app .chatview #send{width:calc(100% - 18px);margin:7px auto 8px}
- #app .chatview .attachbar{width:calc(100% - 18px)}
- #app .kg-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));left:0;right:0;bottom:0;transform:none;width:100%;min-width:0;height:auto;padding:7px 7px calc(7px + env(safe-area-inset-bottom));gap:0;border:0;border-top:1px solid #353535;border-radius:0;background:#202020;box-shadow:0 -5px 20px #0005}
- #app .kg-bottom-nav button{min-height:53px;flex-direction:column;gap:2px;padding:3px 0;border-radius:0}
- #app .kg-bottom-nav button span{font-size:27px;line-height:29px;font-weight:300}
+ #app .chatview #send{flex:none;width:calc(100% - 18px);margin:7px auto 8px}
+ #app .chatview .attachbar{flex:none;width:calc(100% - 18px);overflow-x:auto}
+ #app .kg-bottom-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));left:0;right:0;bottom:0;transform:none;width:100%;min-width:0;height:auto;padding:5px 5px calc(5px + env(safe-area-inset-bottom));gap:0;border:0;border-top:1px solid #443452;border-radius:0;background:rgba(22,16,30,.99);box-shadow:0 -6px 22px #0007}
+ #app .kg-bottom-nav button{display:flex;min-width:0;min-height:51px;flex-direction:column;gap:2px;padding:3px 0;border-radius:0}
+ #app .kg-bottom-nav button span{font-size:24px;line-height:27px;font-weight:400}
  #app .kg-bottom-nav button small{font-size:10px;line-height:13px;letter-spacing:0}
  #app .kg-bottom-nav button.active{background:transparent;color:#fff}
  #app .kg-bottom-nav button.active small{font-weight:700}
  #app.openchat:not(.kg-page-active) .kg-bottom-nav{display:none}
  #app.kg-page-active .kg-bottom-nav{display:grid}
  .modal{padding:10px}
- .modalbox{width:100%;max-height:92dvh;border-radius:18px}
+ .modalbox{width:100%;max-height:90dvh;border-radius:18px}
 }
 </style><!-- KG_BUILD_20261217_AUTH_INIT -->
 </head><body>
@@ -2572,7 +2568,7 @@ async function kgRenderRoute(route=kgRoute()){
    const [ownedGifts,ownedProducts]=await Promise.all([loadGiftInventory(me.supabaseId),loadShopInventory(me.supabaseId)]);
    const giftCards=ownedGifts.map(g=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(safeHttpUrl(g.image_url)?'<img src="'+esc(safeHttpUrl(g.image_url))+'" alt="">':'🎁')+'</div><div><b>'+esc(g.name)+'</b><small>В наличии: '+Number(g.quantity||0)+' · '+esc(g.rarity||"Подарок")+'</small></div></div>').join("");
    const productCards=ownedProducts.map(p=>'<div class="kg-page-row"><div class="kg-page-avatar">'+(safeHttpUrl(p.image_url)?'<img src="'+esc(safeHttpUrl(p.image_url))+'" alt="">':'🛍️')+'</div><div><b>'+esc(p.name||p.product_name||"Товар")+'</b><small>В наличии: '+Number(p.quantity||0)+'</small></div></div>').join("");
-   page.innerHTML=kgPageHeader(route)+'<div class="kg-page-grid"><div class="kg-page-card"><h3>✦ Kolor AI</h3><p>Умный помощник прямо в мессенджере.</p><button class="kg-action" data-kg-service="ai">Открыть Kolor AI</button></div><div class="kg-page-card"><h3>🪙 Магазин</h3><p>Баланс коинов, каталог товаров и история операций.</p><button class="kg-action" data-kg-service="shop">Открыть магазин</button></div><div class="kg-page-card"><h3>🎁 Подарки</h3><p>Покупай подарки, храни их в инвентаре и отправляй другим пользователям.</p><button class="kg-action" id="kg-open-gift-shop">Магазин подарков</button></div><div class="kg-page-card"><h3>🎨 Темы</h3><p>Настрой внешний вид KolorGram.</p><button class="kg-action" data-kg-route="settings">Настроить тему</button></div><div class="kg-page-card"><h3>◉ Мой профиль</h3><p>Аватар, обложка, информация и публикации.</p><button class="kg-action" data-kg-route="profile">Открыть профиль</button></div><div class="kg-page-card"><h3>⚙ Настройки</h3><p>Параметры аккаунта и приложения.</p><button class="kg-action" data-kg-route="settings">Открыть настройки</button></div></div><div class="kg-page-card" style="margin-top:14px"><h3>🎁 Мой инвентарь подарков</h3><p>Подарки, которые ты купил и ещё не отправил.</p><div class="kg-page-list">'+(giftCards||'<div class="kg-page-empty">Пока нет купленных подарков.</div>')+'</div></div><div class="kg-page-card" style="margin-top:14px"><h3>🛍️ Мои товары</h3><div class="kg-page-list">'+(productCards||'<div class="kg-page-empty">Купленных товаров пока нет.</div>')+'</div></div>';
+   page.innerHTML=kgPageHeader(route)+(isStaff()?'<div class="kg-page-card" style="margin-bottom:12px"><h3>⚙ Панель администрации</h3><p>Управление KolorGram и пользователями.</p><button class="kg-action" id="kg-open-admin">Открыть админ-панель</button></div>':'')+'<div class="kg-page-grid"><div class="kg-page-card"><h3>✦ Kolor AI</h3><p>Умный помощник прямо в мессенджере.</p><button class="kg-action" data-kg-service="ai">Открыть Kolor AI</button></div><div class="kg-page-card"><h3>🪙 Магазин</h3><p>Баланс коинов, каталог товаров и история операций.</p><button class="kg-action" data-kg-service="shop">Открыть магазин</button></div><div class="kg-page-card"><h3>🎁 Подарки</h3><p>Покупай подарки, храни их в инвентаре и отправляй другим пользователям.</p><button class="kg-action" id="kg-open-gift-shop">Магазин подарков</button></div><div class="kg-page-card"><h3>🎨 Темы</h3><p>Настрой внешний вид KolorGram.</p><button class="kg-action" data-kg-route="settings">Настроить тему</button></div><div class="kg-page-card"><h3>◉ Мой профиль</h3><p>Аватар, обложка, информация и публикации.</p><button class="kg-action" data-kg-route="profile">Открыть профиль</button></div><div class="kg-page-card"><h3>⚙ Настройки</h3><p>Параметры аккаунта и приложения.</p><button class="kg-action" data-kg-route="settings">Открыть настройки</button></div></div><div class="kg-page-card" style="margin-top:14px"><h3>🎁 Мой инвентарь подарков</h3><p>Подарки, которые ты купил и ещё не отправил.</p><div class="kg-page-list">'+(giftCards||'<div class="kg-page-empty">Пока нет купленных подарков.</div>')+'</div></div><div class="kg-page-card" style="margin-top:14px"><h3>🛍️ Мои товары</h3><div class="kg-page-list">'+(productCards||'<div class="kg-page-empty">Купленных товаров пока нет.</div>')+'</div></div>';
   }else if(route==="calls"){
    const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
    let historyHtml="";
