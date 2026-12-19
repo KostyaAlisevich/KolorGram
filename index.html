@@ -2574,12 +2574,12 @@ async function kgRenderRoute(route=kgRoute()){
    const people=db.users.filter(u=>u.supabaseId&&String(u.supabaseId)!==String(me.supabaseId)&&!u.banned);
    let historyHtml="";
    try{
-    const {data:history,error:historyError}=await supabaseClient.from("calls").select("id,caller_id,receiver_id,status,created_at,ended_at").or("caller_id.eq."+me.supabaseId+",receiver_id.eq."+me.supabaseId).order("created_at",{ascending:false}).limit(40);
+    const {data:history,error:historyError}=await supabaseClient.from("calls").select("id,caller_id,receiver_id,status,ended_at").or("caller_id.eq."+me.supabaseId+",receiver_id.eq."+me.supabaseId).order("ended_at",{ascending:false,nullsFirst:false}).limit(40);
     if(historyError)throw historyError;
     const statusNames={ringing:"Исходящий вызов",accepted:"Принят",ended:"Завершён",missed:"Пропущен",rejected:"Отклонён",cancelled:"Отменён",failed:"Ошибка"};
     historyHtml=(history||[]).map(row=>{
      const outgoing=String(row.caller_id)===String(me.supabaseId),peerId=outgoing?row.receiver_id:row.caller_id,person=db.users.find(u=>String(u.supabaseId)===String(peerId));
-     const name=person?.displayName||person?.display_name||person?.username||"Пользователь",date=row.created_at?new Date(row.created_at).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Дата неизвестна";
+     const name=person?.displayName||person?.display_name||person?.username||"Пользователь",date=row.ended_at?new Date(row.ended_at).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Дата неизвестна";
      return '<div class="kg-page-row"><div class="kg-page-avatar">☎</div><div><b>'+esc(name)+'</b><small>'+esc(outgoing?"Исходящий":"Входящий")+' · '+esc(statusNames[row.status]||row.status||"Звонок")+' · '+esc(date)+'</small></div><button class="kg-action" data-kg-contact-message="'+esc(peerId)+'">Открыть чат</button></div>';
     }).join("")||'<div class="kg-page-empty">История звонков пока пуста.</div>';
    }catch(historyError){historyHtml='<div class="kg-page-empty">Не удалось загрузить историю звонков: '+esc(historyError.message||String(historyError))+'</div>'}
