@@ -1589,6 +1589,7 @@ async function boot(){
  if(localStorage.getItem(AUTH_STORAGE_KEY))$("#autherr").textContent="Supabase не нашёл активную сессию. Проверьте подключение или войдите снова.";
 }
 $("#staffpanel").onclick=renderAdminPanel;
+document.addEventListener("click",e=>{if(e.target.closest("#kg-open-admin"))renderAdminPanel()});
 $("#notifications-btn").onclick=async()=>{await loadNotifications();openNotifications()};
 $("#logout").onclick=async()=>{try{if(activeCall)await finishAudioCall("ended");if(recorder&&recorder.state!=="inactive")recorder.stop();await supabaseClient?.auth.signOut()}catch(e){}localStorage.removeItem(DB_KEY+"_session");if(me?.supabaseId)localStorage.removeItem("kolorgram_chat_prefs_"+me.supabaseId);localStorage.removeItem(DB_KEY);me=null;active=null;location.reload()};
 document.querySelectorAll(".filter").forEach(b=>b.onclick=()=>{filter=b.dataset.filter;document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));renderChats()});
