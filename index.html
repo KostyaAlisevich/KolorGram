@@ -681,8 +681,10 @@ html,body{background:#0d0a12;color:#f7f2ff}
  #app.kg-page-active .main{display:flex;flex-direction:column;height:100dvh;min-height:0;padding:0 0 calc(64px + env(safe-area-inset-bottom));overflow:hidden}
  #app .kg-page{display:block;flex:1 1 auto;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding:15px 15px calc(28px + env(safe-area-inset-bottom));overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
  #app .kg-page.hidden{display:none!important}
- #app .kg-page-head{margin-bottom:14px}
- #app .kg-page-head h1{font-size:25px}
+ #app .kg-page-head{gap:14px;margin-bottom:18px;padding:14px 4px 20px;flex:none}
+ #app .kg-page-head button{width:54px;height:54px;min-width:54px;display:grid;place-items:center;font-size:20px;border-radius:15px}
+ #app .kg-page-head h1{font-size:27px;line-height:1.2}
+ #app .kg-page-head p{font-size:14px;line-height:1.4}
  #app .kg-page-grid{grid-template-columns:minmax(0,1fr)}
  #app .kg-page-card,#app .kg-page-row{min-width:0}
  #app .chathead{height:60px;min-height:60px;padding:0 9px;gap:8px}
